@@ -10,7 +10,7 @@ import {
   toggleScheduleItemDone,
   deleteScheduleItem,
   deleteSchedule,
-  syncScheduleToTasks,
+  syncScheduleToCalendar,
 } from "../actions";
 import { DeleteButton } from "../../delete-button";
 import { ScheduleItemForm } from "./schedule-item-form";
@@ -289,7 +289,7 @@ export default async function ScheduleDetailPage(
                 BRÜSCAPE側のタスクを担当者のタスク一覧に自動追加・更新します
               </p>
             </div>
-            <SyncButton action={syncScheduleToTasks} scheduleId={s.id} />
+            <SyncButton action={syncScheduleToCalendar} scheduleId={s.id} />
           </div>
         </section>
       )}

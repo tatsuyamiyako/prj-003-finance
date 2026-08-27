@@ -17,10 +17,7 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }) {
   const supabase = await createClient();
-  const [{ data: { user } }, { data: members }] = await Promise.all([
-    supabase.auth.getUser(),
-    supabase.from("members").select("id, name").eq("is_active", true).order("name"),
-  ]);
+  const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
   return (
@@ -40,23 +37,6 @@ export default async function DashboardLayout({
                 {item.label}
               </Link>
             ))}
-          </div>
-          <div className="mt-4 border-t border-slate-200 pt-4">
-            <span className="block px-3 text-sm font-semibold text-slate-900">タスク管理</span>
-            <div className="mt-1 space-y-0.5">
-              {(members ?? []).map((m) => (
-                <Link
-                  key={m.id}
-                  href={`/tasks?assigned=${m.id}`}
-                  className="block rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-200"
-                >
-                  {m.name}タスク一覧
-                </Link>
-              ))}
-              <Link href="/tasks/report" className="block rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-200">
-                レポーティング
-              </Link>
-            </div>
           </div>
           <div className="mt-4 border-t border-slate-200 pt-4">
             <span className="block px-3 text-sm font-semibold text-slate-900">スケジュール管理</span>

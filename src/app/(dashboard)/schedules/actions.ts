@@ -60,14 +60,11 @@ export async function deleteSchedule(formData: FormData) {
         await deleteGoogleCalendarEvent(item.google_event_id);
       }
     }
-    const itemIds = items.map((i) => i.id);
-    await supabase.from("tasks").delete().in("schedule_item_id", itemIds);
   }
 
   const { error } = await supabase.from("schedules").delete().eq("id", id);
   if (error) throw new Error(error.message);
   revalidatePath("/schedules");
-  revalidatePath("/tasks");
   redirect("/schedules");
 }
 
@@ -182,7 +179,7 @@ export async function deleteScheduleItem(formData: FormData) {
   revalidatePath(`/schedules/${schedule_id}`);
 }
 
-export async function syncScheduleToTasks(formData: FormData) {
+export async function syncScheduleToCalendar(formData: FormData) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
@@ -195,66 +192,6 @@ export async function syncScheduleToTasks(formData: FormData) {
   ]);
   if (!schedule || !items) throw new Error("Schedule not found");
 
-  const bruscapeItems = items.filter((i: { side: string }) => i.side === "bruscape");
-
-  const { data: existingTasks } = await supabase
-    .from("tasks")
-    .select("id, schedule_item_id, assigned_to")
-    .in("schedule_item_id", bruscapeItems.map((i: { id: string }) => i.id));
-
-  const existingMap = new Map<string, string>();
-  for (const t of existingTasks ?? []) {
-    existingMap.set(`${t.schedule_item_id}__${t.assigned_to}`, t.id);
-  }
-
-  const keepTaskIds = new Set<string>();
-
-  for (const item of bruscapeItems) {
-    const assignees: string[] = item.assignee_ids ?? [];
-    for (const memberId of assignees) {
-      const key = `${item.id}__${memberId}`;
-      const existingTaskId = existingMap.get(key);
-
-      const taskDueDate = item.due_date ?? item.start_date;
-
-      if (existingTaskId) {
-        await supabase
-          .from("tasks")
-          .update({
-            title: item.title,
-            due_date: taskDueDate,
-            project_id: schedule.project_id,
-            status: item.is_done ? "done" : "todo",
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", existingTaskId);
-        keepTaskIds.add(existingTaskId);
-      } else {
-        const { data: newTask } = await supabase
-          .from("tasks")
-          .insert({
-            title: item.title,
-            project_id: schedule.project_id,
-            assigned_to: memberId,
-            schedule_item_id: item.id,
-            due_date: taskDueDate,
-            status: item.is_done ? "done" : "todo",
-            priority: "medium",
-          })
-          .select("id")
-          .single();
-        if (newTask) keepTaskIds.add(newTask.id);
-      }
-    }
-  }
-
-  const allLinkedIds = (existingTasks ?? []).map((t: { id: string }) => t.id);
-  const toDelete = allLinkedIds.filter((id: string) => !keepTaskIds.has(id));
-  if (toDelete.length > 0) {
-    await supabase.from("tasks").delete().in("id", toDelete);
-  }
-
-  // Google Calendar sync
   const { data: members } = await supabase
     .from("members")
     .select("id, name")
@@ -298,7 +235,6 @@ export async function syncScheduleToTasks(formData: FormData) {
       .eq("id", itemId);
   }
 
-  // Delete calendar events for removed items
   const currentItemIds = new Set(items.map((i: { id: string }) => i.id));
   const deletedItems = items.filter(
     (i: { id: string; google_event_id: string | null }) =>
@@ -309,5 +245,4 @@ export async function syncScheduleToTasks(formData: FormData) {
   }
 
   revalidatePath(`/schedules/${schedule_id}`);
-  revalidatePath("/tasks");
 }
