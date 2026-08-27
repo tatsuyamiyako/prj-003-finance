@@ -284,9 +284,9 @@ export default async function ScheduleDetailPage(
         <section className="rounded-lg border-2 border-emerald-200 bg-emerald-50 p-4">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-semibold text-emerald-900">タスク一覧に反映</h2>
+              <h2 className="text-sm font-semibold text-emerald-900">Googleカレンダーに反映</h2>
               <p className="mt-0.5 text-xs text-emerald-600">
-                BRÜSCAPE側のタスクを担当者のタスク一覧に自動追加・更新します
+                日付が入っている項目をGoogleカレンダーの予定として追加・更新します
               </p>
             </div>
             <SyncButton action={syncScheduleToCalendar} scheduleId={s.id} />
