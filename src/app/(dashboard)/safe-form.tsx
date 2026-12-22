@@ -9,7 +9,7 @@ const SAVE_FAILED =
   "保存できませんでした。入力内容はこの画面に残っています。通信状況を確認し（ログインが切れている場合は別のタブでログインし直し）、もう一度お試しください。";
 
 /** 保存アクションを実行し、失敗したらエラー文を返す（成功時は null）。redirect はそのまま通す */
-export async function runSave(save: () => Promise<ActionResult>): Promise<string | null> {
+async function runSave(save: () => Promise<ActionResult>): Promise<string | null> {
   try {
     const result = await save();
     return result?.error ?? null;
@@ -20,7 +20,7 @@ export async function runSave(save: () => Promise<ActionResult>): Promise<string
   }
 }
 
-export function SaveError({ message }: { message: string | null }) {
+function SaveError({ message }: { message: string | null }) {
   if (!message) return null;
   return (
     <div
