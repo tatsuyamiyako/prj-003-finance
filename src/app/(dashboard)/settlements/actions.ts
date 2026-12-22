@@ -15,17 +15,19 @@ export async function toggleSettlement(formData: FormData) {
   const isSettled = formData.get("is_settled") === "true";
 
   if (isSettled) {
-    await supabase
+    const { error } = await supabase
       .from("settlements")
       .delete()
       .eq("period_month", month)
       .eq("member_id", memberId);
+    if (error) throw new Error(error.message);
   } else {
-    await supabase.from("settlements").insert({
+    const { error } = await supabase.from("settlements").insert({
       period_month: month,
       member_id: memberId,
       settled_amount: Number(formData.get("balance")) || 0,
     });
+    if (error) throw new Error(error.message);
   }
 
   revalidatePath("/settlements");

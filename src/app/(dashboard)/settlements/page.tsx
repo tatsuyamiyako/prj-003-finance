@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { formatYen } from "@/lib/types";
 import { toggleSettlement } from "./actions";
+import { SafeForm } from "../safe-form";
 
 type BalanceRow = {
   month: string;
@@ -78,7 +79,7 @@ export default async function SettlementsPage() {
                         {formatYen(r.balance)}
                       </td>
                       <td className="px-3 py-2">
-                        <form action={toggleSettlement} className="inline">
+                        <SafeForm action={toggleSettlement} className="inline">
                           <input type="hidden" name="month" value={r.month} />
                           <input type="hidden" name="member_id" value={r.member_id} />
                           <input type="hidden" name="is_settled" value={String(r.is_settled)} />
@@ -93,7 +94,7 @@ export default async function SettlementsPage() {
                           >
                             {r.is_settled ? "精算済" : "未精算"}
                           </button>
-                        </form>
+                        </SafeForm>
                       </td>
                     </tr>
                   ))}

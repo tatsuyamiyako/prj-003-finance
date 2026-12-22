@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { runSave, SaveError } from "../../safe-form";
 
 type Member = { id: string; name: string };
 
@@ -32,6 +33,7 @@ export function EditableItemRow({
   deleteAction,
 }: Props) {
   const [editing, setEditing] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [title, setTitle] = useState(item.title);
   const [side, setSide] = useState(item.side);
   const [startDate, setStartDate] = useState(item.start_date ?? "");
@@ -63,8 +65,9 @@ export function EditableItemRow({
     if (side === "bruscape") {
       for (const id of assigneeIds) fd.append("assignee_ids", id);
     }
-    await updateAction(fd);
-    setEditing(false);
+    const error = await runSave(() => updateAction(fd));
+    setSaveError(error);
+    if (!error) setEditing(false);
   }
 
   function handleCancel() {
@@ -73,6 +76,7 @@ export function EditableItemRow({
     setStartDate(item.start_date ?? "");
     setDueDate(item.due_date ?? "");
     setAssigneeIds(new Set(item.assignee_ids ?? []));
+    setSaveError(null);
     setEditing(false);
   }
 
@@ -143,6 +147,7 @@ export function EditableItemRow({
             キャンセル
           </button>
         </div>
+        <SaveError message={saveError} />
       </div>
     );
   }

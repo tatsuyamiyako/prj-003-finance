@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
+import { SafeForm } from "../../safe-form";
 
 type MemberOption = { id: string; name: string };
 
@@ -12,17 +13,17 @@ type Props = {
 };
 
 export function ScheduleItemForm({ scheduleId, nextOrder, action, members }: Props) {
-  const formRef = useRef<HTMLFormElement>(null);
+  const [formKey, setFormKey] = useState(0);
   const [side, setSide] = useState("bruscape");
 
   async function handleAction(formData: FormData) {
     await action(formData);
-    formRef.current?.reset();
+    setFormKey((k) => k + 1); // 保存できたときだけ入力欄を空に戻す
     setSide("bruscape");
   }
 
   return (
-    <form ref={formRef} action={handleAction} className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
+    <SafeForm key={formKey} action={handleAction} className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
       <input type="hidden" name="schedule_id" value={scheduleId} />
       <input type="hidden" name="sort_order" value={nextOrder} />
       <div className="flex items-center gap-2">
@@ -74,6 +75,6 @@ export function ScheduleItemForm({ scheduleId, nextOrder, action, members }: Pro
           ))}
         </div>
       )}
-    </form>
+    </SafeForm>
   );
 }

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { Expense, ExpenseCategory, Member, Project } from "@/lib/types";
 import { clientLabel } from "@/lib/types";
+import { SafeForm } from "../safe-form";
 
 type Props = {
   projects: Pick<Project, "id" | "code" | "client_name" | "name">[];
@@ -29,7 +30,7 @@ export function ExpenseForm({
   const allSelected = splitIds.length === settlementMembers.length;
 
   return (
-    <form action={action} className="max-w-xl space-y-4">
+    <SafeForm action={action} className="max-w-xl space-y-4">
       {expense && <input type="hidden" name="id" value={expense.id} />}
 
       <label className="flex items-center gap-2 text-sm text-slate-700">
@@ -252,6 +253,6 @@ export function ExpenseForm({
       >
         {isEdit ? "更新" : recurring ? "一括登録" : "登録"}
       </button>
-    </form>
+    </SafeForm>
   );
 }

@@ -52,6 +52,15 @@ BRÜSCAPE 社内専用の財務・案件管理アプリ。社外公開しない�
 **残置（未使用・削除禁止）**: `tasks` / `daily_task_picks` / `project_phases` / `schedules.phase`
 タスク管理機能は 2026-08-27 に分離・削除済み（コミット f4f1bde）。UI 側の参照は消したが、DB は将来の独立タスクアプリのために残している。
 
+## 入力データの保護
+
+設定・復元の手順は `docs/backup.md`。
+
+- **変更履歴:** 稼働中の8テーブルの追加・変更・削除を、DB トリガーが `change_log` に自動記録する。`select restore_change(番号)` で戻せる
+- **スプレッドシート控え:** Apps Script（`backup/Code.gs`）が1時間ごとに `export_backup` を呼んで全データを控える。リポジトリのコードを直しただけでは反映されず、Apps Script への貼り直しが必要
+- **表を追加したら** トリガーと控えの対象一覧にも加える
+- **保存フォームは `src/app/(dashboard)/safe-form.tsx` の `SafeForm` を使う。** `<form action>` を直接使うと、保存失敗時に入力内容が消える
+
 ## 既知の罠
 
 **1. Supabase 無料プランの自動停止**
