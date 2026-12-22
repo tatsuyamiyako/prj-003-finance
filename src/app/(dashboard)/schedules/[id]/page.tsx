@@ -108,10 +108,6 @@ export default async function ScheduleDetailPage(
     return (item.start_date ?? item.due_date) === dateStr;
   }
 
-  function isBarEnd(item: ScheduleItem, dateStr: string) {
-    return (item.due_date ?? item.start_date) === dateStr;
-  }
-
   return (
     <div className="space-y-8">
       {/* Header */}
@@ -251,7 +247,7 @@ export default async function ScheduleDetailPage(
 
       {/* Items List */}
       <section>
-        <h2 className="text-sm font-semibold text-slate-900">タスク一覧</h2>
+        <h2 className="text-sm font-semibold text-slate-900">項目一覧</h2>
         <div className="mt-2 space-y-1.5">
           {allItems.map((item) => (
             <EditableItemRow
@@ -280,7 +276,7 @@ export default async function ScheduleDetailPage(
       </section>
 
       {/* Sync Button */}
-      {bruscapeItems.length > 0 && (
+      {allItems.length > 0 && (
         <section className="rounded-lg border-2 border-emerald-200 bg-emerald-50 p-4">
           <div className="flex items-center justify-between">
             <div>
