@@ -61,6 +61,8 @@ BRÜSCAPE 社内専用の財務・案件管理アプリ。社外公開しない�
 - 確認: `host <project-ref>.supabase.co` が NXDOMAIN を返すか
 - 復旧: Supabase ダッシュボードの `Resume project`。データ・バックアップは全て保持される
 - 実績: 2026-10-16 に発生、Resume で復旧
+- 予防: `.github/workflows/supabase-keepalive.yml` が6時間ごとに軽いクエリを投げる（公式の目安が「1日に数リクエスト」のため）。GitHub の Actions Secrets に `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` の登録が必要。**Supabase の API キーを切り替えたら Secrets も更新する**
+- 公開リポジトリの定期実行は60日間動きがないと GitHub に無効化される。同ワークフローが毎回自分を有効化し直して防いでいる。止まっていたら Actions 画面の `Enable workflow` で再開
 
 **2. middleware と proxy の二重定義**
 
@@ -82,7 +84,6 @@ npm run lint
 
 ## 未着手の宿題
 
-- **Supabase keep-alive 未実装。** 無料プランのままでは7日放置で再び停止する。GitHub Actions で3日ごとに軽いクエリを投げる案で合意済み、実装はこれから
 - **タスク管理分離の取り残し棚卸し未実施。** UI 文言・未使用コードに同種の乖離が残っている可能性がある（2026-08-27 にボタン文言1件を修正済み）
 
 @AGENTS.md

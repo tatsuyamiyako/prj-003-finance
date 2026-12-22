@@ -1,0 +1,57 @@
+name: Supabase keep-alive
+
+# Supabase 無料プランは、7日間のDBアクセスが少ないとプロジェクトを自動停止する。
+# 公式ドキュメントの目安は「1日に数リクエスト」なので、6時間ごとに軽いクエリを投げる。
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write # 下の「自動無効化を防ぐ」ステップで使用
+
+concurrency:
+  group: supabase-keepalive
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # 未ログイン扱いのため RLS により結果は常に空配列。データは取得されない。
+      # このリポジトリは公開なので、レスポンス本文や接続先をログに出さないこと。
+      - name: DB に軽いクエリを投げる
+        env:
+          SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "::error::Secrets の NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY が未登録です"
+            exit 1
+          fi
+
+          for table in businesses members projects; do
+            code=0
+            status=$(curl -s -o /dev/null -w '%{http_code}' \
+              --max-time 20 --retry 3 --retry-delay 5 --retry-all-errors \
+              -H "apikey: $SUPABASE_KEY" \
+              "${SUPABASE_URL%/}/rest/v1/$table?select=id&limit=1") || code=$?
+
+            if [ "$code" -eq 6 ]; then
+              echo "::error::Supabase のホストが見つかりません。停止している可能性があります。ダッシュボードの Resume project で復旧してください"
+              exit 1
+            fi
+            if [ "$code" -ne 0 ] || [ "$status" != "200" ]; then
+              echo "::error::$table へのクエリに失敗しました (curl=$code, HTTP=$status)"
+              exit 1
+            fi
+            echo "$table: OK"
+          done
+
+      # 公開リポジトリの定期実行は、60日間リポジトリに動きがないと GitHub に無効化される。
+      # 有効化 API を毎回呼んで、その期限を延ばす。
+      - name: 定期実行の自動無効化を防ぐ
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/supabase-keepalive.yml/enable"
