@@ -25,23 +25,6 @@ export async function createSchedule(formData: FormData) {
   redirect(`/schedules/${data.id}`);
 }
 
-export async function updateSchedule(formData: FormData) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error("Unauthorized");
-
-  const id = formData.get("id") as string;
-  const title = formData.get("title") as string;
-  const project_id = (formData.get("project_id") as string) || null;
-
-  const { error } = await supabase
-    .from("schedules")
-    .update({ title, project_id, updated_at: new Date().toISOString() })
-    .eq("id", id);
-  if (error) throw new Error(error.message);
-  revalidatePath(`/schedules/${id}`);
-}
-
 export async function deleteSchedule(formData: FormData) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -139,23 +122,6 @@ export async function toggleScheduleItemDone(formData: FormData) {
   revalidatePath(`/schedules/${schedule_id}`);
 }
 
-export async function updateScheduleItemAssignees(formData: FormData) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error("Unauthorized");
-
-  const id = formData.get("id") as string;
-  const schedule_id = formData.get("schedule_id") as string;
-  const assignee_ids = formData.getAll("assignee_ids") as string[];
-
-  const { error } = await supabase
-    .from("schedule_items")
-    .update({ assignee_ids, updated_at: new Date().toISOString() })
-    .eq("id", id);
-  if (error) throw new Error(error.message);
-  revalidatePath(`/schedules/${schedule_id}`);
-}
-
 export async function deleteScheduleItem(formData: FormData) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -233,15 +199,6 @@ export async function syncScheduleToCalendar(formData: FormData) {
       .from("schedule_items")
       .update({ google_event_id: eventId })
       .eq("id", itemId);
-  }
-
-  const currentItemIds = new Set(items.map((i: { id: string }) => i.id));
-  const deletedItems = items.filter(
-    (i: { id: string; google_event_id: string | null }) =>
-      !currentItemIds.has(i.id) && i.google_event_id
-  );
-  for (const item of deletedItems) {
-    await deleteGoogleCalendarEvent(item.google_event_id);
   }
 
   revalidatePath(`/schedules/${schedule_id}`);

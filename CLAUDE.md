@@ -17,7 +17,7 @@ BRÜSCAPE 社内専用の財務・案件管理アプリ。社外公開しない�
 | フレームワーク | Next.js 16.3.0（App Router / Turbopack） |
 | ランタイム | React 19.2 / TypeScript 5 / Tailwind CSS v4 |
 | DB・認証 | Supabase（Postgres + Auth）、`@supabase/ssr` |
-| 外部連携 | Google Calendar API（`googleapis`） |
+| 外部連携 | Google Calendar API（SDK は使わず REST を直接呼ぶ） |
 | ホスティング | Vercel |
 | Git 運用 | main に直接コミット。PR レビューは介さない |
 
@@ -84,6 +84,6 @@ npm run lint
 
 ## 未着手の宿題
 
-- **タスク管理分離の取り残し棚卸し未実施。** UI 文言・未使用コードに同種の乖離が残っている可能性がある（2026-08-27 にボタン文言1件を修正済み）
+- 現在なし
 
 @AGENTS.md
