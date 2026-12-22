@@ -1,1 +1,88 @@
+# 財務管理アプリ（prj-003-finance）
+
+BRÜSCAPE 社内専用の財務・案件管理アプリ。社外公開しない。
+本番: https://prj-003-finance.vercel.app ／ リポジトリ: tatsuyamiyako/prj-003-finance
+
+## 絶対ルール
+
+- **案件管理・経費管理の既存データとコードは削除しない。** 代表の明示指示がない限り、破壊的変更は一切行わない
+- **DB の `tasks` / `daily_task_picks` テーブル、`schedules.phase` カラムは未使用だが残置する。** 将来の独立タスクアプリで使う可能性があるため。「未使用だから」という理由で削除しない
+- **マイグレーションは追記のみ。** `supabase/migrations/` の既存 `.sql` は書き換えない
+- **`src/middleware.ts` を作らない。** 下記「既知の罠」参照
+
+## 技術構成
+
+| 項目 | 内容 |
+|---|---|
+| フレームワーク | Next.js 16.3.0（App Router / Turbopack） |
+| ランタイム | React 19.2 / TypeScript 5 / Tailwind CSS v4 |
+| DB・認証 | Supabase（Postgres + Auth）、`@supabase/ssr` |
+| 外部連携 | Google Calendar API（`googleapis`） |
+| ホスティング | Vercel |
+| Git 運用 | main に直接コミット。PR レビューは介さない |
+
+## 認証とルーティング
+
+`src/proxy.ts` が全リクエストを処理する。Next.js 16 で middleware が proxy に改称されたもの。
+
+- Supabase セッションの更新と、未ログイン時の `/login` リダイレクトを担う
+- matcher は静的アセットと `auth/callback` を除外
+- 画面は `src/app/(dashboard)/` 配下、認証不要なのは `/login` と `/invoice/[id]` のみ
+
+## 画面構成
+
+| パス | 機能 |
+|---|---|
+| `/` | ダッシュボード |
+| `/projects` | 案件管理（コード・売上・入金月・請求書・分配） |
+| `/expenses` | 経費入力（固定費／変動費、立替者・案件紐付け） |
+| `/settlements` | 立替精算 |
+| `/revenue-split` | 個人別売上 |
+| `/schedules` | スケジュール一覧・詳細（Google カレンダー同期） |
+| `/gantt` | 案件横断ガントチャート |
+| `/invoice/[id]` | 請求書 PDF 出力（印刷レイアウト） |
+
+## データベース
+
+稼働中のテーブル:
+`businesses` / `expense_categories` / `members` / `projects` / `expenses` / `settlements` / `schedules` / `schedule_items`
+
+ビュー: `project_profits` / `monthly_summary` / `advance_balances`
+
+**残置（未使用・削除禁止）**: `tasks` / `daily_task_picks` / `project_phases` / `schedules.phase`
+タスク管理機能は 2026-08-27 に分離・削除済み（コミット f4f1bde）。UI 側の参照は消したが、DB は将来の独立タスクアプリのために残している。
+
+## 既知の罠
+
+**1. Supabase 無料プランの自動停止**
+
+7日間アクセスがないとプロジェクトが pause され、API ホストが DNS 解決しなくなる（NXDOMAIN）。症状はログイン画面の `Failed to fetch`。**コードの問題ではない。**
+
+- 確認: `host <project-ref>.supabase.co` が NXDOMAIN を返すか
+- 復旧: Supabase ダッシュボードの `Resume project`。データ・バックアップは全て保持される
+- 実績: 2026-10-16 に発生、Resume で復旧
+
+**2. middleware と proxy の二重定義**
+
+`src/middleware.ts` と `src/proxy.ts` が両方存在すると、Next.js 16 は起動時に例外を投げ、**dev サーバが全リクエストを無応答にする**（エラーは出るがサーバは落ちないため原因が見えにくい）。proxy.ts に一本化すること。
+
+**3. Google OAuth 認証情報**
+
+`google-client-secret.json` と `.google-token.json` はリポジトリ管理外（.gitignore 済み、履歴にも未混入）。再取得は `/api/auth/google` から。
+
+## 開発
+
+```bash
+npm run dev          # dev サーバ（.claude/launch.json の finance-dev も同じ）
+npx tsc --noEmit     # 型チェック
+npm run lint
+```
+
+環境変数は `.env.local`（`NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` ほか）。雛形は `.env.local.example`。
+
+## 未着手の宿題
+
+- **Supabase keep-alive 未実装。** 無料プランのままでは7日放置で再び停止する。GitHub Actions で3日ごとに軽いクエリを投げる案で合意済み、実装はこれから
+- **タスク管理分離の取り残し棚卸し未実施。** UI 文言・未使用コードに同種の乖離が残っている可能性がある（2026-08-27 にボタン文言1件を修正済み）
+
 @AGENTS.md
