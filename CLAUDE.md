@@ -7,6 +7,7 @@ BRÜSCAPE 社内専用の財務・案件管理アプリ。社外公開しない�
 
 - **案件管理・経費管理の既存データとコードは削除しない。** 代表の明示指示がない限り、破壊的変更は一切行わない
 - **DB の `tasks` / `daily_task_picks` テーブル、`schedules.phase` カラムは未使用だが残置する。** 将来の独立タスクアプリで使う可能性があるため。「未使用だから」という理由で削除しない
+- **DB の `schedules` / `schedule_items` テーブルと登録済みデータも残置する。** 画面は廃止したが、入力済みデータは消さない
 - **マイグレーションは追記のみ。** `supabase/migrations/` の既存 `.sql` は書き換えない
 - **`src/middleware.ts` を作らない。** 下記「既知の罠」参照
 
@@ -17,7 +18,6 @@ BRÜSCAPE 社内専用の財務・案件管理アプリ。社外公開しない�
 | フレームワーク | Next.js 16.3.0（App Router / Turbopack） |
 | ランタイム | React 19.2 / TypeScript 5 / Tailwind CSS v4 |
 | DB・認証 | Supabase（Postgres + Auth）、`@supabase/ssr` |
-| 外部連携 | Google Calendar API（SDK は使わず REST を直接呼ぶ） |
 | ホスティング | Vercel |
 | Git 運用 | main に直接コミット。PR レビューは介さない |
 
@@ -38,19 +38,18 @@ BRÜSCAPE 社内専用の財務・案件管理アプリ。社外公開しない�
 | `/expenses` | 経費入力（固定費／変動費、立替者・案件紐付け） |
 | `/settlements` | 立替精算 |
 | `/revenue-split` | 個人別売上 |
-| `/schedules` | スケジュール一覧・詳細（Google カレンダー同期） |
-| `/gantt` | 案件横断ガントチャート |
 | `/invoice/[id]` | 請求書 PDF 出力（印刷レイアウト） |
 
 ## データベース
 
 稼働中のテーブル:
-`businesses` / `expense_categories` / `members` / `projects` / `expenses` / `settlements` / `schedules` / `schedule_items`
+`businesses` / `expense_categories` / `members` / `projects` / `expenses` / `settlements`
 
 ビュー: `project_profits` / `monthly_summary` / `advance_balances`
 
-**残置（未使用・削除禁止）**: `tasks` / `daily_task_picks` / `project_phases` / `schedules.phase`
+**残置（未使用・削除禁止）**: `tasks` / `daily_task_picks` / `project_phases` / `schedules`（`phase` カラム含む） / `schedule_items`
 タスク管理機能は 2026-08-27 に分離・削除済み（コミット f4f1bde）。UI 側の参照は消したが、DB は将来の独立タスクアプリのために残している。
+スケジュール機能（`/schedules`・`/gantt`・Google カレンダー連携）は 2026-12-22 に使わなくなったため画面とコードを削除した。登録済みデータと Google カレンダー上の予定は残している。戻すときは git 履歴から復元する。
 
 ## 既知の罠
 
@@ -67,10 +66,6 @@ BRÜSCAPE 社内専用の財務・案件管理アプリ。社外公開しない�
 **2. middleware と proxy の二重定義**
 
 `src/middleware.ts` と `src/proxy.ts` が両方存在すると、Next.js 16 は起動時に例外を投げ、**dev サーバが全リクエストを無応答にする**（エラーは出るがサーバは落ちないため原因が見えにくい）。proxy.ts に一本化すること。
-
-**3. Google OAuth 認証情報**
-
-`google-client-secret.json` と `.google-token.json` はリポジトリ管理外（.gitignore 済み、履歴にも未混入）。再取得は `/api/auth/google` から。
 
 ## 開発
 

@@ -76,33 +76,6 @@ export type Expense = {
   is_fixed: boolean;
 };
 
-
-export type Schedule = {
-  id: string;
-  project_id: string | null;
-  title: string;
-  created_at: string;
-  updated_at: string;
-};
-
-export type ScheduleItemSide = "bruscape" | "client";
-
-export type ScheduleItem = {
-  id: string;
-  schedule_id: string;
-  side: ScheduleItemSide;
-  title: string;
-  start_date: string | null;
-  due_date: string | null;
-  sort_order: number;
-  is_done: boolean;
-  assignee_ids: string[];
-  google_event_id: string | null;
-  created_at: string;
-  updated_at: string;
-};
-
-
 export type ProjectProfit = {
   project_id: string;
   code: string;
