@@ -405,12 +405,12 @@ function describeChange_(config, change, name) {
     .filter((k) => JSON.stringify(change.old_data[k]) !== JSON.stringify(change.new_data[k]))
     .map((k) => {
       const column = columns.find(([key]) => key === k) || [k, k, 'text'];
-      const show = (v) => {
+      const toText = (v) => {
         const shown = display_(column, v, name);
         if (shown === '') return '（空）';
         return column[2] === 'yen' ? `¥${Number(shown).toLocaleString('ja-JP')}` : String(shown);
       };
-      return `${column[1]}: ${show(change.old_data[k])} → ${show(change.new_data[k])}`;
+      return `${column[1]}: ${toText(change.old_data[k])} → ${toText(change.new_data[k])}`;
     })
     .join('\n')
     .slice(0, CELL_LIMIT);
