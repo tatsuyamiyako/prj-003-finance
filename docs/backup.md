@@ -9,6 +9,14 @@
 - 控えには売上などが載る。**シートと JSON フォルダの共有相手は絞ること**
 - リポジトリは公開設定のため、控えのファイルやトークンを置かないこと
 
+## シートの見方
+
+- 最初に「状況」を見る。最後に控えを取った日時と件数があり、名前を押すと各シートへ移動する
+- 「変更履歴」は新しいものが上。「変更内容」に、何がどう変わったかが出る
+- 使わなくなった機能の過去データは非表示にしてある（画面左下の「≡」から開く）
+- シートは毎時上書きされる。編集してもアプリには反映されない
+- シートには読みやすい形に直した値を載せている。復元に使うのは、全項目をそのまま残した JSON
+
 ## 初期設定
 
 ### 1. Supabase
@@ -28,7 +36,7 @@
 2. 最初から入っているコードを消し、`backup/Code.gs` の全文を貼り付けて保存する
 3. スプレッドシートを再読み込みし、メニューの「バックアップ」→「初期設定」を選ぶ
 4. Google の承認画面で許可する。承認後に入力欄が出なければ、もう一度「初期設定」を選ぶ
-5. Project URL、anon キー、トークンを順に入力する（URL とキーはアプリの環境変数 `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` と同じ値）
+5. Project URL、publishable キー（`sb_publishable_` で始まる）、トークンを順に入力する（URL とキーはアプリの環境変数 `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` と同じ値）
 
 「設定が完了しました」と出れば、最初の控えが済み、以後は1時間ごとに動く。失敗したときは、設定した人の Google アカウントにメールが届く（1日1回まで）。
 
@@ -62,5 +70,6 @@
 
 ## 表や列を増やしたとき
 
-- 列の追加: 対応不要。履歴にも控えにも自動で入る
-- 表の追加: 新しいマイグレーションで `log_change` / `log_truncate` トリガーを付け、`export_backup` と `restore_change` の表の一覧に加える。`backup/Code.gs` の `SHEETS` と `backup/restore.sql` の一覧にも加え、Apps Script に貼り直す
+- 列の追加: 対応不要。履歴にも控えにも自動で入る（シートの見出しを日本語にしたい場合だけ、`backup/Code.gs` の `TABLES` に足す）
+- 表の追加: 新しいマイグレーションで `log_change` / `log_truncate` トリガーを付け、`export_backup` と `restore_change` の表の一覧に加える。`backup/Code.gs` の `TABLES` と `backup/restore.sql` の一覧にも加え、Apps Script に貼り直す
+- シートの見た目を変える: `backup/Code.gs` を直し、`DESIGN_VERSION` を1つ増やして Apps Script に貼り直す。次の控えで反映される
