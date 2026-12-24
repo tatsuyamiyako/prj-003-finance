@@ -3,7 +3,10 @@
 import { useState } from "react";
 import type { Expense, ExpenseCategory, Member, Project } from "@/lib/types";
 import { clientLabel } from "@/lib/types";
-import { SafeForm } from "../safe-form";
+import { todayInJapan } from "@/lib/project-views";
+import { FormActions, SafeForm } from "../safe-form";
+import { SplitMembersField } from "../split-members-field";
+import { FormField, FormSection, inputClass } from "../ui";
 
 type Props = {
   projects: Pick<Project, "id" | "code" | "client_name" | "name">[];
@@ -13,246 +16,157 @@ type Props = {
   action: (formData: FormData) => Promise<void>;
 };
 
-export function ExpenseForm({
-  projects,
-  categories,
-  members,
-  expense,
-  action,
-}: Props) {
+export function ExpenseForm({ projects, categories, members, expense, action }: Props) {
   const [recurring, setRecurring] = useState(false);
-  const [isFixed, setIsFixed] = useState(expense?.is_fixed ?? false);
   const isEdit = !!expense;
-  const settlementMembers = members.filter((m) => m.is_settlement_participant);
-  const allIds = settlementMembers.map((m) => m.id);
-  const initialSplitIds = expense?.split_member_ids ?? allIds;
-  const [splitIds, setSplitIds] = useState<string[]>(initialSplitIds);
-  const allSelected = splitIds.length === settlementMembers.length;
+  // 無効になったメンバーも、登録済みの立替者なら残す（選択肢にないと保存時に消えるため）
+  const payers = members.filter((m) => m.is_active || m.id === expense?.paid_by_member_id);
 
   return (
-    <SafeForm action={action} className="max-w-xl space-y-4">
+    <SafeForm action={action} className="max-w-3xl space-y-5">
       {expense && <input type="hidden" name="id" value={expense.id} />}
 
-      <label className="flex items-center gap-2 text-sm text-slate-700">
-        <input
-          type="checkbox"
-          name="is_fixed"
-          value="true"
-          checked={isFixed}
-          onChange={(e) => setIsFixed(e.target.checked)}
-          className="rounded border-slate-300"
-        />
-        固定費
-      </label>
-
-      {!isEdit && (
-        <label className="flex items-center gap-2 text-sm text-slate-700">
-          <input
-            type="checkbox"
-            checked={recurring}
-            onChange={(e) => setRecurring(e.target.checked)}
-            className="rounded border-slate-300"
-          />
-          定期入力（月を指定して一括登録）
-        </label>
-      )}
-
-      {recurring && !isEdit ? (
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-slate-700">
-              開始月
-            </label>
+      <FormSection title="いつ・いくら">
+        <div className="flex flex-wrap gap-x-6 gap-y-3">
+          <label className="flex items-center gap-2 text-sm text-slate-700">
             <input
-              type="month"
-              name="month_from"
-              required
-              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
+              type="checkbox"
+              name="is_fixed"
+              value="true"
+              defaultChecked={expense?.is_fixed ?? false}
+              className="h-4 w-4"
             />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700">
-              終了月
+            固定費
+          </label>
+          {!isEdit && (
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={recurring}
+                onChange={(e) => setRecurring(e.target.checked)}
+                className="h-4 w-4"
+              />
+              毎月分をまとめて登録
             </label>
-            <input
-              type="month"
-              name="month_to"
-              required
-              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
-            />
-          </div>
+          )}
         </div>
-      ) : (
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-slate-700">
-              日付
-            </label>
-            <input
-              type="date"
-              name="incurred_on"
-              required={!recurring}
-              defaultValue={expense?.incurred_on ?? new Date().toISOString().slice(0, 10)}
-              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700">
-              金額
-            </label>
+
+        <div className={`grid gap-4 ${recurring ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+          {recurring ? (
+            <>
+              <FormField label="開始月" required>
+                <input type="month" name="month_from" required className={inputClass} />
+              </FormField>
+              <FormField label="終了月" required>
+                <input type="month" name="month_to" required className={inputClass} />
+              </FormField>
+            </>
+          ) : (
+            <FormField label="日付" required>
+              <input
+                type="date"
+                name="incurred_on"
+                required
+                defaultValue={expense?.incurred_on ?? todayInJapan()}
+                className={inputClass}
+              />
+            </FormField>
+          )}
+          <FormField label={recurring ? "月額（円）" : "金額（円）"} required>
             <input
               type="number"
+              inputMode="numeric"
               name="amount"
               required
               min={0}
               defaultValue={expense?.amount ?? ""}
               placeholder="10000"
-              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
+              // 入力欄の上でスクロールしたときに金額が変わるのを防ぐ
+              onWheel={(e) => e.currentTarget.blur()}
+              className={inputClass}
             />
-          </div>
+          </FormField>
         </div>
-      )}
+      </FormSection>
 
-      {recurring && !isEdit && (
-        <div>
-          <label className="block text-sm font-medium text-slate-700">
-            月額
-          </label>
+      <FormSection title="何に使ったか">
+        <FormField label="内容" required>
           <input
-            type="number"
-            name="amount"
+            type="text"
+            name="description"
             required
-            min={0}
-            placeholder="2000"
-            className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
+            defaultValue={expense?.description ?? ""}
+            placeholder="Claude Pro / Canva Pro 等"
+            className={inputClass}
           />
+        </FormField>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField label="案件" required hint="案件に紐づかない費用は「全社共通」を選びます">
+            <select
+              name="project_id"
+              required
+              defaultValue={expense ? (expense.project_id ?? "__common__") : ""}
+              className={inputClass}
+            >
+              <option value="" disabled>
+                選択してください
+              </option>
+              <option value="__common__">全社共通</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.code} — {clientLabel(p.client_name)}
+                  {p.name ? ` / ${p.name}` : ""}
+                </option>
+              ))}
+            </select>
+          </FormField>
+          <FormField label="カテゴリ">
+            <select
+              name="category_id"
+              defaultValue={expense?.category_id ?? ""}
+              className={inputClass}
+            >
+              <option value="">未分類</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </FormField>
         </div>
-      )}
+      </FormSection>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700">
-          案件 <span className="text-xs text-slate-400">（全社共通費用は「全社共通」を選択）</span>
-        </label>
-        <select
-          name="project_id"
-          required
-          defaultValue={expense?.project_id ?? ""}
-          className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
-        >
-          <option value="" disabled>
-            案件を選択してください
-          </option>
-          <option value="__common__">全社共通</option>
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.code} — {clientLabel(p.client_name)}{p.name ? ` / ${p.name}` : ""}
-            </option>
-          ))}
-        </select>
-      </div>
+      <FormSection title="立替・メモ">
+        <FormField label="立替者">
+          <select
+            name="paid_by_member_id"
+            defaultValue={expense?.paid_by_member_id ?? ""}
+            className={inputClass}
+          >
+            <option value="">選択なし</option>
+            {payers.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </FormField>
+        <SplitMembersField members={members} selected={expense?.split_member_ids} />
+        <FormField label="備考">
+          <textarea
+            name="notes"
+            defaultValue={expense?.notes ?? ""}
+            rows={2}
+            className={inputClass}
+          />
+        </FormField>
+      </FormSection>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700">
-          カテゴリ
-        </label>
-        <select
-          name="category_id"
-          defaultValue={expense?.category_id ?? ""}
-          className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
-        >
-          <option value="">未分類</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-slate-700">
-          内容
-        </label>
-        <input
-          type="text"
-          name="description"
-          required
-          defaultValue={expense?.description ?? ""}
-          placeholder="Claude Pro / Canva Pro 等"
-          className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
-        />
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-slate-700">
-          立替者
-        </label>
-        <select
-          name="paid_by_member_id"
-          defaultValue={expense?.paid_by_member_id ?? ""}
-          className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
-        >
-          <option value="">選択なし</option>
-          {members.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-slate-700">
-          割り勘対象
-        </label>
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
-          <label className="flex items-center gap-1.5 text-sm text-slate-700">
-            <input
-              type="checkbox"
-              checked={allSelected}
-              onChange={() => setSplitIds(allSelected ? [] : allIds)}
-              className="rounded border-slate-300"
-            />
-            全員
-          </label>
-          {settlementMembers.map((m) => (
-            <label key={m.id} className="flex items-center gap-1.5 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                name="split_member_ids"
-                value={m.id}
-                checked={splitIds.includes(m.id)}
-                onChange={(e) =>
-                  setSplitIds((prev) =>
-                    e.target.checked ? [...prev, m.id] : prev.filter((id) => id !== m.id),
-                  )
-                }
-                className="rounded border-slate-300"
-              />
-              {m.name}
-            </label>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-slate-700">
-          備考
-        </label>
-        <textarea
-          name="notes"
-          defaultValue={expense?.notes ?? ""}
-          rows={2}
-          className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
-        />
-      </div>
-
-      <button
-        type="submit"
-        className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-      >
-        {isEdit ? "更新" : recurring ? "一括登録" : "登録"}
-      </button>
+      <FormActions
+        label={isEdit ? "更新する" : recurring ? "まとめて登録する" : "登録する"}
+        cancelHref="/expenses"
+      />
     </SafeForm>
   );
 }

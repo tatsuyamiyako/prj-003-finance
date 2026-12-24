@@ -1,7 +1,19 @@
 "use client";
 
-import { useState, useTransition, type FormEvent, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useTransition,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
+import { primaryButtonClass, secondaryButtonClass } from "./ui";
+
+const FormStateContext = createContext({ isPending: false, isDirty: false });
 
 type ActionResult = { error?: string } | void;
 
@@ -44,6 +56,15 @@ export function SafeForm({
 }) {
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const [isDirty, setIsDirty] = useState(false);
+
+  // 書きかけのままタブを閉じたり再読み込みしたりするときに、ブラウザの確認を出す
+  useEffect(() => {
+    if (!isDirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [isDirty]);
 
   function save(formData: FormData) {
     if (isPending) return;
@@ -61,9 +82,38 @@ export function SafeForm({
   }
 
   return (
-    <form action={save} onSubmit={handleSubmit} aria-busy={isPending} className={className}>
-      {children}
+    <form
+      action={save}
+      onSubmit={handleSubmit}
+      onChange={() => setIsDirty(true)}
+      aria-busy={isPending}
+      className={className}
+    >
+      <FormStateContext value={{ isPending, isDirty }}>{children}</FormStateContext>
       <SaveError message={error} />
     </form>
+  );
+}
+
+/** SafeForm の中に置く保存ボタンとキャンセル。保存中は押せず、書きかけなら移動前に確認する */
+export function FormActions({ label, cancelHref }: { label: string; cancelHref: string }) {
+  const { isPending, isDirty } = useContext(FormStateContext);
+  return (
+    <div className="flex gap-3">
+      <button type="submit" disabled={isPending} className={primaryButtonClass}>
+        {isPending ? "保存中…" : label}
+      </button>
+      <Link
+        href={cancelHref}
+        className={secondaryButtonClass}
+        onClick={(e) => {
+          if (isDirty && !confirm("入力した内容は保存されていません。破棄して戻りますか？")) {
+            e.preventDefault();
+          }
+        }}
+      >
+        キャンセル
+      </Link>
+    </div>
   );
 }

@@ -14,14 +14,14 @@ export default async function EditProjectPage(
     await Promise.all([
       supabase.from("projects").select("*").eq("id", id).single(),
       supabase.from("businesses").select("*").order("sort_order"),
-      supabase.from("members").select("*").eq("is_active", true).order("name"),
+      supabase.from("members").select("*").order("name"),
     ]);
 
   if (!project) notFound();
 
   return (
     <div>
-      <h1 className="text-lg font-semibold text-slate-900">案件編集</h1>
+      <h1 className="text-xl font-semibold text-slate-900">案件編集</h1>
       <div className="mt-4">
         <ProjectForm
           businesses={(businesses ?? []) as Business[]}

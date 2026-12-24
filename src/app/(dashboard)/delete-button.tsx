@@ -12,13 +12,13 @@ export function DeleteButton({
   return (
     <form
       action={action}
-      className="ml-2 inline"
+      className="inline"
       onSubmit={(e) => {
         if (!confirm(confirmMessage)) e.preventDefault();
       }}
     >
       <input type="hidden" name="id" value={id} />
-      <button type="submit" className="text-red-400 hover:text-red-600">
+      <button type="submit" className="text-red-600 hover:underline">
         削除
       </button>
     </form>

@@ -113,7 +113,23 @@ export function statusBadgeClass(value: ProjectStatus) {
 
 export function formatYen(value: number | null | undefined) {
   if (value === null || value === undefined) return "—";
-  return `¥${Math.round(value).toLocaleString("ja-JP")}`;
+  const yen = Math.round(value);
+  return `${yen < 0 ? "-" : ""}¥${Math.abs(yen).toLocaleString("ja-JP")}`;
+}
+
+/** "2026-12-01" → "2026年12月" */
+export function formatMonth(value: string | null | undefined) {
+  if (!value) return "—";
+  const [y, m] = value.split("-");
+  return `${y}年${Number(m)}月`;
+}
+
+/** 日付の並びから、重複を除いた月の選択肢（新しい順）を作る */
+export function monthOptions(dates: (string | null)[]) {
+  return [...new Set(dates.filter((d) => d !== null).map((d) => d.slice(0, 7)))]
+    .sort()
+    .reverse()
+    .map((m) => ({ value: m, label: formatMonth(m) }));
 }
 
 export function formatPercent(value: number | null | undefined) {

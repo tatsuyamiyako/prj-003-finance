@@ -1,15 +1,7 @@
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
+import { NavLinks } from "./nav-links";
 import { SignOutButton } from "./sign-out-button";
-
-const NAV = [
-  { href: "/", label: "ダッシュボード" },
-  { href: "/projects", label: "案件管理" },
-  { href: "/expenses", label: "経費入力" },
-  { href: "/settlements", label: "立替精算" },
-  { href: "/revenue-split", label: "個人別売上" },
-] as const;
 
 export default async function DashboardLayout({
   children,
@@ -21,30 +13,21 @@ export default async function DashboardLayout({
   if (!user) redirect("/login");
 
   return (
-    <div className="flex min-h-screen">
-      <aside className="flex w-56 flex-col border-r border-slate-200 bg-slate-50">
-        <div className="border-b border-slate-200 px-4 py-3">
+    <div className="flex min-h-screen flex-col md:flex-row">
+      <aside className="flex flex-col border-b border-slate-200 bg-slate-50 md:sticky md:top-0 md:h-screen md:w-52 md:shrink-0 md:border-b-0 md:border-r">
+        <div className="flex items-center justify-between px-4 py-3 md:border-b md:border-slate-200">
           <span className="text-sm font-semibold text-slate-900">財務管理</span>
-        </div>
-        <nav className="flex-1 px-2 py-3">
-          <div className="space-y-0.5">
-            {NAV.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="block rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-200"
-              >
-                {item.label}
-              </Link>
-            ))}
+          <div className="md:hidden">
+            <SignOutButton />
           </div>
-        </nav>
-        <div className="border-t border-slate-200 px-4 py-3">
+        </div>
+        <NavLinks />
+        <div className="hidden border-t border-slate-200 px-4 py-3 md:block">
           <p className="truncate text-xs text-slate-500">{user.email}</p>
           <SignOutButton />
         </div>
       </aside>
-      <main className="flex-1 overflow-auto bg-white p-6">{children}</main>
+      <main className="min-w-0 flex-1 bg-white p-4 md:p-6">{children}</main>
     </div>
   );
 }
