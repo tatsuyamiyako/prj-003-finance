@@ -11,10 +11,7 @@ function toDate(v: string | null): string | null {
 
 export type ActionState = { error?: string } | undefined;
 
-export async function createProject(
-  _prev: ActionState,
-  formData: FormData,
-): Promise<ActionState> {
+export async function createProject(formData: FormData): Promise<ActionState> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -52,10 +49,7 @@ export async function createProject(
   redirect("/projects");
 }
 
-export async function updateProject(
-  _prev: ActionState,
-  formData: FormData,
-): Promise<ActionState> {
+export async function updateProject(formData: FormData): Promise<ActionState> {
   const supabase = await createClient();
   const {
     data: { user },

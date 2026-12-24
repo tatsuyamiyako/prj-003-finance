@@ -1,20 +1,20 @@
 "use client";
 
-import { useState, useActionState } from "react";
+import { useState } from "react";
 import type { Business, Member, Project } from "@/lib/types";
 import { PROJECT_STATUSES, INVOICE_STATUSES, PAYMENT_STATUSES } from "@/lib/types";
 import type { ActionState } from "./actions";
+import { SafeForm } from "../safe-form";
 
 type Props = {
   businesses: Business[];
   members: Member[];
   project?: Project;
   nextCodeNumber?: string;
-  action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
+  action: (formData: FormData) => Promise<ActionState>;
 };
 
 export function ProjectForm({ businesses, members, project, nextCodeNumber, action }: Props) {
-  const [state, formAction] = useActionState(action, undefined);
   const settlementMembers = members.filter((m) => m.is_settlement_participant);
   const allIds = settlementMembers.map((m) => m.id);
   const initialSplitIds = project?.split_member_ids ?? allIds;
@@ -23,12 +23,7 @@ export function ProjectForm({ businesses, members, project, nextCodeNumber, acti
   const [exclTax, setExclTax] = useState(project?.revenue_excl_tax ?? 0);
   const [inclTax, setInclTax] = useState(project?.revenue_incl_tax ?? 0);
   return (
-    <form action={formAction} className="max-w-2xl space-y-4">
-      {state?.error && (
-        <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {state.error}
-        </div>
-      )}
+    <SafeForm action={action} className="max-w-2xl space-y-4">
       {project && <input type="hidden" name="id" value={project.id} />}
 
       <div className="grid grid-cols-2 gap-4">
@@ -157,7 +152,7 @@ export function ProjectForm({ businesses, members, project, nextCodeNumber, acti
       >
         {project ? "更新" : "登録"}
       </button>
-    </form>
+    </SafeForm>
   );
 }
 
