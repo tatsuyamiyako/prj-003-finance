@@ -77,7 +77,7 @@ const TABLES = {
       ['description', '内容', 'long'],
       ['amount', '金額', 'yen'],
       ['category_id', 'カテゴリ', 'text', { ref: 'expense_categories', width: 110, empty: '未分類' }],
-      ['is_fixed', '固定費／変動費', 'choice', { labels: { true: '固定費', false: '変動費' }, width: 105 }],
+      ['is_fixed', '固定費／変動費', 'choice', { labels: { true: '固定費', false: '変動費' }, width: 130 }],
       ['project_id', '案件', 'text', { ref: 'projects', width: 260, empty: '全社共通' }],
       ['paid_by_member_id', '立替者', 'text', { ref: 'members', width: 90 }],
       ['split_member_ids', '割り勘対象', 'text', { ref: 'members', empty: '全員' }],
@@ -204,7 +204,7 @@ const CHANGE_HIGHLIGHTS = [
 const OPERATIONS = { INSERT: '追加', UPDATE: '変更', DELETE: '削除' };
 const STATUS_SHEET = '状況';
 
-const DESIGN_VERSION = 1; // 見た目の設定を変えたら増やす（次の控えで全シートに反映される）
+const DESIGN_VERSION = 2; // 見た目の設定を変えたら増やす（次の控えで全シートに反映される）
 const PAGE_SIZE = 2000; // export_backup が1回に返す変更履歴の上限
 const OVERLAP = 200; // 同時に保存された履歴の取りこぼしを防ぐため、少し前から読み直す
 const CELL_LIMIT = 49000; // 1セルの上限は5万文字
@@ -393,6 +393,7 @@ function addChanges_(ss, changes, name) {
     })
     .reverse();
   sheet.insertRowsBefore(2, rows.length);
+  styleRows_(sheet, CHANGE_COLUMNS, 2, rows.length); // 見出しの書式を引き継がないようにする
   sheet.getRange(2, 1, rows.length, CHANGE_COLUMNS.length).setValues(rows);
 }
 
@@ -521,16 +522,13 @@ function design_(sheet, columns, highlights) {
     if (sheet.getFilter()) sheet.getFilter().remove();
     sheet.getBandings().forEach((b) => b.remove());
     sheet.showColumns(1, sheet.getMaxColumns());
-    all.clearFormat().setFontSize(10).setVerticalAlignment('middle')
-      .setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP);
+    all.clearFormat();
+    styleRows_(sheet, columns, 1, maxRows);
+    // 改行の多い備考などで行が縦に伸びないよう、高さをそろえる（全文はセルを選ぶと読める）
+    if (!columns.some(([, , , options = {}]) => options.wrap)) sheet.setRowHeightsForced(2, maxRows - 1, 24);
 
     columns.forEach(([, , type, options = {}], i) => {
-      const style = TYPES[type];
-      const range = sheet.getRange(1, i + 1, maxRows, 1);
-      if (style.format) range.setNumberFormat(style.format);
-      if (style.align) range.setHorizontalAlignment(style.align);
-      if (options.wrap) range.setWrapStrategy(SpreadsheetApp.WrapStrategy.WRAP);
-      sheet.setColumnWidth(i + 1, options.width || style.width);
+      sheet.setColumnWidth(i + 1, options.width || TYPES[type].width);
       if (options.hidden) sheet.hideColumns(i + 1);
     });
 
@@ -555,6 +553,20 @@ function design_(sheet, columns, highlights) {
       }),
     );
     warnOnEdit_(sheet);
+  });
+}
+
+/** 指定した行に、列の種類ごとの書式を付ける */
+function styleRows_(sheet, columns, row, count) {
+  sheet.getRange(row, 1, count, columns.length)
+    .setFontSize(10).setFontColor('#000000').setFontWeight('normal').setHorizontalAlignment('left')
+    .setVerticalAlignment('middle').setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP);
+  columns.forEach(([, , type, options = {}], i) => {
+    const style = TYPES[type];
+    const range = sheet.getRange(row, i + 1, count, 1);
+    if (style.format) range.setNumberFormat(style.format).setHorizontalAlignment('right');
+    if (style.align) range.setHorizontalAlignment(style.align);
+    if (options.wrap) range.setWrapStrategy(SpreadsheetApp.WrapStrategy.WRAP);
   });
 }
 
