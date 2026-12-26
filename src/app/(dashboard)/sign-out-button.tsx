@@ -15,7 +15,7 @@ export function SignOutButton() {
   return (
     <button
       onClick={handleSignOut}
-      className="mt-1 text-xs text-slate-400 underline hover:text-slate-600"
+      className="mt-1 text-xs text-slate-500 underline hover:text-slate-700"
     >
       ログアウト
     </button>

@@ -1,5 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
-import { formatYen, clientLabel } from "@/lib/types";
+import { formatYen, formatMonth, monthOptions, clientLabel } from "@/lib/types";
+import { FilterForm } from "../filter-form";
+import { PageHeader, StatCard, thClass, theadRowClass } from "../ui";
 
 type Project = {
   id: string;
@@ -55,10 +57,6 @@ export default async function RevenueSplitPage({
 
   const allProjects = (projects ?? []) as Project[];
 
-  const paymentMonths = [
-    ...new Set(allProjects.map((p) => p.payment_month!.slice(0, 7))),
-  ].sort();
-
   const filtered = month
     ? allProjects.filter((p) => p.payment_month!.startsWith(month))
     : allProjects;
@@ -108,61 +106,42 @@ export default async function RevenueSplitPage({
 
   return (
     <div>
-      <h1 className="text-lg font-semibold text-slate-900">個人別売上</h1>
-      <p className="mt-1 text-sm text-slate-500">
-        入金月ごとに、各メンバーの売上配分を表示します。
-      </p>
+      <PageHeader
+        title="個人別売上"
+        description="入金月ごとの、メンバーごとの売上配分（税込）です。"
+      />
 
-      <form className="mt-4 flex items-end gap-3">
-        <div>
-          <label className="block text-xs font-medium text-slate-500">入金月</label>
-          <select
-            name="month"
-            defaultValue={month ?? ""}
-            className="mt-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-900 outline-none focus:border-slate-900"
-          >
-            <option value="">すべて</option>
-            {paymentMonths.map((m) => (
-              <option key={m} value={m}>{m}</option>
-            ))}
-          </select>
-        </div>
-        <button
-          type="submit"
-          className="rounded-md bg-slate-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-600"
-        >
-          絞り込む
-        </button>
-        {month && (
-          <a
-            href="/revenue-split"
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
-          >
-            クリア
-          </a>
-        )}
-      </form>
+      <FilterForm
+        action="/revenue-split"
+        clearHref={month ? "/revenue-split" : undefined}
+        filters={[
+          {
+            name: "month",
+            label: "入金月",
+            value: month ?? "",
+            options: [
+              { value: "", label: "すべて" },
+              ...monthOptions(allProjects.map((p) => p.payment_month)),
+            ],
+          },
+        ]}
+      />
 
       {!month && grandTotals.size > 0 && (
         <div className="mt-6">
           <h2 className="text-sm font-semibold text-slate-900">累計</h2>
-          <div className="mt-2 grid grid-cols-3 gap-4">
+          <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">
             {allMembers
               .filter((m) => grandTotals.has(m.id))
               .map((m) => (
-                <div key={m.id} className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
-                  <p className="text-xs text-slate-500">{m.name}</p>
-                  <p className="mt-1 text-xl font-semibold text-slate-900">
-                    {formatYen(grandTotals.get(m.id) ?? 0)}
-                  </p>
-                </div>
+                <StatCard key={m.id} label={m.name} value={formatYen(grandTotals.get(m.id) ?? 0)} />
               ))}
           </div>
         </div>
       )}
 
       {sortedMonths.length === 0 && (
-        <p className="mt-8 text-center text-slate-400">
+        <p className="mt-8 text-center text-slate-500">
           入金月が設定された案件がありません。
         </p>
       )}
@@ -175,31 +154,31 @@ export default async function RevenueSplitPage({
         return (
           <div key={pm} className="mt-6">
             <h2 className="flex items-baseline gap-2 text-sm font-semibold text-slate-700">
-              {pm}
-              <span className="text-xs font-normal text-slate-400">
+              {formatMonth(pm)}
+              <span className="text-xs font-normal text-slate-500">
                 合計 {formatYen(monthTotal)}
               </span>
             </h2>
-            <div className="mt-2 overflow-x-auto">
+            <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200">
               <table className="min-w-full text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 text-left text-xs font-medium text-slate-500">
-                    <th className="px-3 py-2">メンバー</th>
-                    <th className="px-3 py-2 text-right">売上配分</th>
-                    <th className="px-3 py-2">内訳</th>
+                  <tr className={theadRowClass}>
+                    <th className={thClass}>メンバー</th>
+                    <th className={`${thClass} text-right`}>売上配分</th>
+                    <th className={thClass}>内訳</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {memberRevs.map((r) => (
                     <tr key={r.memberId} className="hover:bg-slate-50">
-                      <td className="px-3 py-2 font-medium text-slate-900">{r.memberName}</td>
-                      <td className="whitespace-nowrap px-3 py-2 text-right text-slate-700">
+                      <td className="whitespace-nowrap px-3 py-2 font-medium text-slate-900">{r.memberName}</td>
+                      <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-slate-700">
                         {formatYen(r.amount)}
                       </td>
-                      <td className="px-3 py-2 text-slate-500">
+                      <td className="min-w-64 px-3 py-2 text-slate-600">
                         <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
                           {r.projects.map((p) => (
-                            <span key={p.code}>
+                            <span key={p.code} className="tabular-nums">
                               {p.code} {p.name ?? clientLabel(p.clientName)}: {formatYen(p.share)}
                             </span>
                           ))}

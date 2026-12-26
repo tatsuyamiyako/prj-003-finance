@@ -15,14 +15,14 @@ export default async function EditExpensePage(
       supabase.from("expenses").select("*").eq("id", id).single(),
       supabase.from("projects").select("id, code, client_name, name").order("code"),
       supabase.from("expense_categories").select("*").order("sort_order"),
-      supabase.from("members").select("*").eq("is_active", true).order("name"),
+      supabase.from("members").select("*").order("name"),
     ]);
 
   if (!expense) notFound();
 
   return (
     <div>
-      <h1 className="text-lg font-semibold text-slate-900">経費編集</h1>
+      <h1 className="text-xl font-semibold text-slate-900">経費編集</h1>
       <div className="mt-4">
         <ExpenseForm
           projects={(projects ?? []) as Pick<Project, "id" | "code" | "client_name" | "name">[]}
