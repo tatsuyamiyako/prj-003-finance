@@ -106,6 +106,8 @@ export default async function ProjectsPage({
     projects.sort(
       (a, b) =>
         (STATUS_ORDER[a.status] ?? 99) - (STATUS_ORDER[b.status] ?? 99) ||
+        // 売上月が新しい順。未定は最後
+        (b.revenue_month ?? "").localeCompare(a.revenue_month ?? "") ||
         a.code.localeCompare(b.code),
     );
   }
@@ -224,7 +226,7 @@ export default async function ProjectsPage({
               label: "並び順",
               value: sort,
               options: [
-                { value: "status_active", label: "進行中が先" },
+                { value: "status_active", label: "進行中が先・売上月順" },
                 { value: "newest", label: "登録が新しい順" },
                 { value: "code_desc", label: "コードが大きい順" },
                 { value: "code_asc", label: "コードが小さい順" },
