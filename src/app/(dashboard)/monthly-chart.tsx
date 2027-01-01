@@ -8,13 +8,13 @@ export type MonthlyPoint = { month: string; revenue: number; cost: number };
 const HEIGHT = 200;
 
 /** 目盛りが 1・2・5 の倍数になるように上限を決める */
-function axisStep(max: number) {
+export function axisStep(max: number) {
   const rough = Math.max(max, 1) / 4;
   const unit = 10 ** Math.floor(Math.log10(rough));
   return ([1, 2, 5, 10].find((n) => n * unit >= rough) ?? 10) * unit;
 }
 
-function shortYen(value: number) {
+export function shortYen(value: number) {
   return value >= 10000 ? `${(value / 10000).toLocaleString("ja-JP")}万` : value.toLocaleString("ja-JP");
 }
 

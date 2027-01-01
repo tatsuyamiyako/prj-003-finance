@@ -7,6 +7,7 @@ import {
   type Breakdown,
 } from "@/lib/expense-categories";
 import { CategoryIcon } from "./category-icon";
+import { CategoryTrend } from "./category-trend";
 import { cardClass, thClass, theadRowClass } from "./ui";
 
 /** 項目ごとの金額の棒。行を押すと、その項目の経費だけを見られる */
@@ -127,44 +128,59 @@ export function ExpenseMix({
           <summary className="cursor-pointer px-5 py-4 text-sm font-medium text-brand-600 hover:bg-brand-50/60 sm:px-6">
             項目ごとの月の推移を見る
           </summary>
-          <div className="overflow-x-auto border-t border-slate-100">
-            <table className="min-w-full text-sm">
-              <thead>
-                <tr className={theadRowClass}>
-                  <th className={`${thClass} sticky left-0 bg-white`}>項目</th>
-                  {months.map((m) => (
-                    <th key={m} className={`${thClass} text-right`}>
-                      {formatMonth(m)}
-                    </th>
-                  ))}
-                  <th className={`${thClass} text-right`}>合計</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {categories.map((c) => (
-                  <tr key={c.key}>
-                    <th className="sticky left-0 whitespace-nowrap bg-white px-4 py-3 text-left font-medium text-slate-900">
-                      {c.name}
-                    </th>
-                    {months.map((m) => {
-                      const amount = byMonth.get(c.key)?.get(m);
-                      return (
-                        <td
-                          key={m}
-                          className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-slate-600"
-                        >
-                          {amount ? formatYen(amount) : "—"}
-                        </td>
-                      );
-                    })}
-                    <td className="whitespace-nowrap px-4 py-3 text-right font-bold tabular-nums text-slate-900">
-                      {formatYen(c.amount)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="border-t border-slate-100 p-5 sm:p-6">
+            <CategoryTrend
+              months={months}
+              series={categories.map((c) => ({
+                key: c.key,
+                name: c.name,
+                values: months.map((m) => byMonth.get(c.key)?.get(m) ?? 0),
+              }))}
+            />
           </div>
+          <details className="border-t border-slate-100">
+            <summary className="cursor-pointer px-5 py-4 text-sm font-medium text-brand-600 hover:bg-brand-50/60 sm:px-6">
+              すべての項目の金額を表で見る
+            </summary>
+            <div className="overflow-x-auto border-t border-slate-100">
+              <table className="min-w-full text-sm">
+                <thead>
+                  <tr className={theadRowClass}>
+                    <th className={`${thClass} sticky left-0 bg-white`}>項目</th>
+                    {months.map((m) => (
+                      <th key={m} className={`${thClass} text-right`}>
+                        {formatMonth(m)}
+                      </th>
+                    ))}
+                    <th className={`${thClass} text-right`}>合計</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {categories.map((c) => (
+                    <tr key={c.key}>
+                      <th className="sticky left-0 whitespace-nowrap bg-white px-4 py-3 text-left font-medium text-slate-900">
+                        {c.name}
+                      </th>
+                      {months.map((m) => {
+                        const amount = byMonth.get(c.key)?.get(m);
+                        return (
+                          <td
+                            key={m}
+                            className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-slate-600"
+                          >
+                            {amount ? formatYen(amount) : "—"}
+                          </td>
+                        );
+                      })}
+                      <td className="whitespace-nowrap px-4 py-3 text-right font-bold tabular-nums text-slate-900">
+                        {formatYen(c.amount)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
         </details>
       )}
     </section>
