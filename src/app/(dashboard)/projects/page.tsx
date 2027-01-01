@@ -8,6 +8,7 @@ import {
   List,
   Pencil,
   Plus,
+  Tags,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -32,6 +33,7 @@ import {
   StatusBadge,
   cardClass,
   primaryButtonClass,
+  secondaryButtonClass,
   thClass,
   theadRowClass,
 } from "../ui";
@@ -125,10 +127,16 @@ export default async function ProjectsPage({
       <PageHeader
         title="案件管理"
         action={
-          <Link href="/projects/new" className={primaryButtonClass}>
-            <Plus size={16} />
-            新規案件
-          </Link>
+          <div className="flex gap-2">
+            <Link href="/businesses" className={secondaryButtonClass}>
+              <Tags size={16} />
+              事業種別
+            </Link>
+            <Link href="/projects/new" className={primaryButtonClass}>
+              <Plus size={16} />
+              新規案件
+            </Link>
+          </div>
         }
       />
 

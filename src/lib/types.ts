@@ -26,9 +26,6 @@ export type Business = {
   sort_order: number;
 };
 
-/** 案件の入力画面で「新しい事業を追加」を選んだときに、事業の ID の代わりに送る値 */
-export const NEW_BUSINESS = "new";
-
 export type ExpenseCategory = {
   id: string;
   name: string;

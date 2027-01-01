@@ -95,14 +95,35 @@ export function SafeForm({
   );
 }
 
-/** SafeForm の中に置く保存ボタンとキャンセル。保存中は押せず、書きかけなら移動前に確認する */
-export function FormActions({ label, cancelHref }: { label: string; cancelHref: string }) {
+/** SafeForm の中に置く保存ボタン。保存中は押せない */
+export function SubmitButton({
+  label,
+  className = primaryButtonClass,
+  onlyWhenDirty = false,
+}: {
+  label: string;
+  className?: string;
+  /** 何か入力するまで押せなくする */
+  onlyWhenDirty?: boolean;
+}) {
   const { isPending, isDirty } = useContext(FormStateContext);
   return (
+    <button
+      type="submit"
+      disabled={isPending || (onlyWhenDirty && !isDirty)}
+      className={`${className} disabled:opacity-50`}
+    >
+      {isPending ? "保存中…" : label}
+    </button>
+  );
+}
+
+/** SafeForm の中に置く保存ボタンとキャンセル。保存中は押せず、書きかけなら移動前に確認する */
+export function FormActions({ label, cancelHref }: { label: string; cancelHref: string }) {
+  const { isDirty } = useContext(FormStateContext);
+  return (
     <div className="flex gap-3">
-      <button type="submit" disabled={isPending} className={primaryButtonClass}>
-        {isPending ? "保存中…" : label}
-      </button>
+      <SubmitButton label={label} />
       <Link
         href={cancelHref}
         className={secondaryButtonClass}
