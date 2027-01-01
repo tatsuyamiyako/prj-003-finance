@@ -275,17 +275,16 @@ export function ClientMix({ clients }: { clients: ClientSummary[] }) {
   const revenue = clients.reduce((s, c) => s + c.totals.revenue, 0);
   const tiers = CLIENT_TIERS.map((t) => {
     const members = clients.filter((c) => c.tier === t.value);
-    return { ...t, count: members.length, revenue: members.reduce((s, c) => s + c.totals.revenue, 0) };
+    return { ...t, members, count: members.length, revenue: members.reduce((s, c) => s + c.totals.revenue, 0) };
   });
-  const loyal = clients.filter((c) => c.tier === "loyal");
-  const others = clients.filter((c) => c.tier !== "loyal");
+  const [loyal, ...others] = tiers;
 
   return (
     <section aria-label="顧客の内訳" className={`${cardClass} overflow-hidden`}>
       <div className="p-5 sm:p-6">
         <h2 className="text-base font-bold text-slate-900">ロイヤル顧客と新規顧客</h2>
         <p className="mt-1 text-xs text-slate-500">
-          取引件数は全期間で数え、失注と売上0円の案件は除きます。売上は表示中の期間です。
+          受注回数は全期間で数え、失注と売上0円の案件は除きます。売上は表示中の期間です。
         </p>
         {clients.length === 0 ? (
           <p className="py-8 text-center text-sm text-slate-500">この期間に売上のある顧客はいません。</p>
@@ -351,21 +350,26 @@ export function ClientMix({ clients }: { clients: ClientSummary[] }) {
             </table>
 
             <h3 className="mt-6 text-sm font-bold text-slate-900">ロイヤル顧客</h3>
-            {loyal.length > 0 ? (
-              <ClientList clients={loyal} revenue={revenue} />
+            {loyal.count > 0 ? (
+              <ClientList clients={loyal.members} revenue={revenue} />
             ) : (
-              <p className="py-4 text-sm text-slate-500">取引3件以上の顧客はまだいません。</p>
+              <p className="py-4 text-sm text-slate-500">{loyal.rule}の顧客はまだいません。</p>
             )}
           </>
         )}
       </div>
-      {others.length > 0 && (
-        <details className="border-t border-slate-100">
-          <summary className={summaryClass}>リピート・新規の顧客を見る（{others.length}社）</summary>
-          <div className="px-5 pb-5 sm:px-6">
-            <ClientList clients={others} revenue={revenue} />
-          </div>
-        </details>
+      {others.map(
+        (t) =>
+          t.count > 0 && (
+            <details key={t.value} className="border-t border-slate-100">
+              <summary className={summaryClass}>
+                {t.label}の顧客を見る（{t.count}社）
+              </summary>
+              <div className="px-5 pb-5 sm:px-6">
+                <ClientList clients={t.members} revenue={revenue} />
+              </div>
+            </details>
+          ),
       )}
     </section>
   );
@@ -385,7 +389,7 @@ function ClientList({ clients, revenue }: { clients: ClientSummary[]; revenue: n
               {clientLabel(c.name)}
             </Link>
             <p className="text-xs tabular-nums text-slate-600">
-              取引{c.orders}件 ・ {formatYen(c.totals.revenue)}（売上の
+              受注{c.orders}回 ・ {formatYen(c.totals.revenue)}（売上の
               {formatPercent(percentOf(c.totals.revenue, revenue))}）
             </p>
             {c.names.length > 1 && (
