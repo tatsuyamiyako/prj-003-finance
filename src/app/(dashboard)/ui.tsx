@@ -163,13 +163,15 @@ export function ChoiceField({
 }: {
   label: string;
   name: string;
-  options: readonly { value: string; label: string; mark?: ReactNode }[];
+  options: readonly { value: string; label: string; mark?: ReactNode; hint?: string }[];
   defaultValue: string;
 }) {
+  // 説明つきの選択肢は長さがそろわないため、列をそろえて並べる
+  const hasHints = options.some((o) => o.hint);
   return (
     <fieldset>
       <legend className="mb-1.5 text-sm font-medium text-slate-700">{label}</legend>
-      <div className="flex flex-wrap gap-2">
+      <div className={hasHints ? "grid grid-cols-2 gap-2" : "flex flex-wrap gap-2"}>
         {options.map((o) => (
           <label
             key={o.value}
@@ -183,7 +185,14 @@ export function ChoiceField({
               className="sr-only"
             />
             {o.mark}
-            {o.label}
+            {o.hint ? (
+              <span className="min-w-0 py-1.5">
+                <span className="block">{o.label}</span>
+                <span className="hidden text-xs font-normal text-slate-500 sm:block">{o.hint}</span>
+              </span>
+            ) : (
+              o.label
+            )}
           </label>
         ))}
       </div>
