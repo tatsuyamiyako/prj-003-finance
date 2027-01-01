@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { sortByName } from "@/lib/sort-names";
 import type { Business } from "@/lib/types";
 import { SafeForm, SubmitButton } from "../safe-form";
 import { PageHeader, cardClass, inputClass, secondaryButtonClass } from "../ui";
@@ -9,10 +10,10 @@ import { saveBusiness } from "./actions";
 export default async function BusinessesPage() {
   const supabase = await createClient();
   const [{ data }, { data: projects }] = await Promise.all([
-    supabase.from("businesses").select("*").order("sort_order"),
+    supabase.from("businesses").select("*"),
     supabase.from("projects").select("business_id"),
   ]);
-  const businesses = (data ?? []) as Business[];
+  const businesses = sortByName((data ?? []) as Business[]);
 
   return (
     <div className="max-w-3xl">
