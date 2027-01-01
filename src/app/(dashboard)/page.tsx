@@ -3,22 +3,18 @@ import { AlertTriangle, ChevronRight, FileText, Hourglass, Plus, type LucideIcon
 import { createClient } from "@/lib/supabase/server";
 import {
   formatYen,
-  formatPercent,
-  clientLabel,
   formatMonth,
   monthOptions,
-  PROJECT_STATUSES,
   type Project,
   type ProjectProfit,
-  type ProjectStatus,
 } from "@/lib/types";
 import { PROJECT_VIEWS, todayInJapan } from "@/lib/project-views";
+import { summarizeBusinesses, summarizeClients } from "@/lib/analysis";
+import { BusinessMix, ClientMix, MarginBar, ProjectMargins } from "./analysis";
 import { FilterForm } from "./filter-form";
 import { MonthlyChart, type MonthlyPoint } from "./monthly-chart";
 import {
-  Avatar,
   PageHeader,
-  StatusBadge,
   cardClass,
   primaryButtonClass,
   secondaryButtonClass,
@@ -45,27 +41,16 @@ function shiftMonth(month: string, n: number): string {
   return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7);
 }
 
-const ALL = { value: "", label: "すべて" };
-
-const ACTIVE_STATUSES: ProjectStatus[] = ["won", "in_progress", "delivered"];
-
 export default async function DashboardPage({
   searchParams,
 }: {
   searchParams: Promise<{
     from?: string;
     to?: string;
-    status?: string;
-    client?: string;
   }>;
 }) {
-  const { from, to, status, client } = await searchParams;
+  const { from, to } = await searchParams;
   const supabase = await createClient();
-
-  let profitsQuery = supabase
-    .from("project_profits")
-    .select("*")
-    .order("revenue_month", { ascending: false });
 
   const today = todayInJapan();
   const thisMonth = today.slice(0, 7);
@@ -73,30 +58,13 @@ export default async function DashboardPage({
   const chartTo = from ? to || from : to || thisMonth;
   const chartFrom = from || shiftMonth(chartTo, -11);
 
-  if (from) {
-    const end = to || from;
-    profitsQuery = profitsQuery
-      .gte("revenue_month", `${from}-01`)
-      .lt("revenue_month", nextMonth(end));
-  } else if (to) {
-    profitsQuery = profitsQuery.lt("revenue_month", nextMonth(to));
-  }
-
-  if (status === "all") {
-    // no status filter
-  } else if (status && status !== "active") {
-    profitsQuery = profitsQuery.eq("status", status);
-  } else {
-    profitsQuery = profitsQuery.in("status", ACTIVE_STATUSES);
-  }
-
-  if (client) {
-    profitsQuery = profitsQuery.eq("client_name", client);
-  }
-
-  const [{ data: profits }, { data: allMonthly }, { data: allProjects }] =
+  const [{ data: allProfits }, { data: allMonthly }, { data: allProjects }, { data: unlinked }] =
     await Promise.all([
-      profitsQuery,
+      // 顧客の区分は全期間の取引件数で決めるため、期間で絞らずに読み込む
+      supabase
+        .from("project_profits")
+        .select("*")
+        .order("revenue_month", { ascending: false }),
       supabase.from("monthly_summary").select("*").order("month", { ascending: false }),
       supabase
         .from("projects")
@@ -105,6 +73,12 @@ export default async function DashboardPage({
         )
         .neq("status", "lost")
         .order("client_name"),
+      supabase
+        .from("expenses")
+        .select("amount")
+        .is("project_id", null)
+        .gte("incurred_on", `${chartFrom}-01`)
+        .lt("incurred_on", nextMonth(chartTo)),
     ]);
 
   const projects = (allProjects ?? []) as Pick<
@@ -116,18 +90,19 @@ export default async function DashboardPage({
     | "payment_month"
     | "revenue_incl_tax"
   >[];
-  const clients = [...new Set(projects.map((p) => p.client_name))];
   const months = monthOptions((allMonthly ?? []).map((m) => m.month as string));
 
-  const totalRevenue = (profits ?? []).reduce(
-    (s: number, p: ProjectProfit) => s + Number(p.revenue_excl_tax),
-    0,
-  );
-  const totalCost = (profits ?? []).reduce(
-    (s: number, p: ProjectProfit) => s + Number(p.cost),
-    0,
-  );
-  const totalProfit = totalRevenue - totalCost;
+  const profits = (allProfits ?? []) as ProjectProfit[];
+  const inPeriod = (p: ProjectProfit) => {
+    const month = p.revenue_month?.slice(0, 7);
+    return !!month && month >= chartFrom && month <= chartTo;
+  };
+  const periodProjects = profits.filter(inPeriod);
+  const unlinkedCost = (unlinked ?? []).reduce((s, e) => s + Number(e.amount), 0);
+  const undatedCount = profits.filter(
+    (p) => !p.revenue_month && (Number(p.revenue_excl_tax) > 0 || Number(p.cost) > 0),
+  ).length;
+
   const monthly = (allMonthly ?? []).filter((m) => {
     const month = (m.month as string).slice(0, 7);
     return month >= chartFrom && month <= chartTo;
@@ -141,9 +116,7 @@ export default async function DashboardPage({
     points.push({ month: `${m}-01`, revenue: Number(row?.revenue ?? 0), cost: Number(row?.cost ?? 0) });
   }
 
-  const totalMargin = totalRevenue > 0 ? totalProfit / totalRevenue : null;
-
-  const hasFilter = !!(from || to || (status && status !== "active") || client);
+  const hasFilter = !!(from || to);
 
   return (
     <div>
@@ -162,6 +135,17 @@ export default async function DashboardPage({
           </div>
         }
       />
+
+      <div className="mt-4">
+        <FilterForm
+          action="/"
+          clearHref={hasFilter ? "/" : undefined}
+          filters={[
+            { name: "from", label: "開始月", value: from ?? "", active: !!from, options: [{ value: "", label: to ? "終了月までの12か月" : "直近12か月" }, ...months] },
+            { name: "to", label: "終了月", value: to ?? "", active: !!to, options: [{ value: "", label: from ? "開始月と同じ" : "今月" }, ...months] },
+          ]}
+        />
+      </div>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section aria-label="売上と経費の推移" className={`${cardClass} overflow-hidden`}>
@@ -233,118 +217,16 @@ export default async function DashboardPage({
         </section>
       </div>
 
-      <section aria-label="案件ごとの利益" className={`${cardClass} mt-5`}>
-        <div className="p-5 sm:p-6">
-          <h2 className="mb-4 text-base font-bold text-slate-900">案件ごとの利益</h2>
-          <FilterForm
-            action="/"
-            clearHref={hasFilter ? "/" : undefined}
-            filters={[
-              { name: "from", label: "開始月", value: from ?? "", active: !!from, options: [{ value: "", label: "指定なし" }, ...months] },
-              { name: "to", label: "終了月", value: to ?? "", active: !!to, options: [{ value: "", label: from ? "開始月と同じ" : "指定なし" }, ...months] },
-              {
-                name: "status",
-                label: "ステータス",
-                value: status || "active",
-                active: !!status && status !== "active",
-                options: [
-                  { value: "active", label: "入金前の案件" },
-                  { value: "all", label: "すべて" },
-                  // 失注は集計用ビューに含まれないため、選んでも必ず0件になる
-                  ...PROJECT_STATUSES.filter((s) => s.value !== "lost"),
-                ],
-              },
-              {
-                name: "client",
-                label: "クライアント",
-                value: client ?? "",
-                active: !!client,
-                options: [ALL, ...clients.map((c) => ({ value: c, label: clientLabel(c) }))],
-              },
-            ]}
-          />
-          <dl className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {[
-              ["売上（税抜）", formatYen(totalRevenue), "bg-sky-50"],
-              ["原価", formatYen(totalCost), "bg-orange-50"],
-              ["粗利", formatYen(totalProfit), "bg-emerald-50"],
-              ["粗利率", formatPercent(totalMargin), "bg-violet-50"],
-            ].map(([label, value, color]) => (
-              <div key={label} className={`rounded-xl px-4 py-3 ${color}`}>
-                <dt className="text-xs text-slate-600">{label}</dt>
-                <dd className="mt-0.5 text-lg font-bold tabular-nums text-slate-900 sm:text-xl">{value}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-        <div className="overflow-x-auto border-t border-slate-100">
-          <table className="min-w-full text-sm">
-            <thead>
-              <tr className={theadRowClass}>
-                <th className={thClass}>案件</th>
-                <th className={thClass}>ステータス</th>
-                <th className={thClass}>売上月</th>
-                <th className={`${thClass} text-right`}>売上（税抜）</th>
-                <th className={`${thClass} text-right`}>原価</th>
-                <th className={`${thClass} text-right`}>粗利</th>
-                <th className={thClass}>粗利率</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {(profits ?? []).map((p: ProjectProfit) => (
-                <tr key={p.project_id} className="hover:bg-brand-50/60">
-                  <td className="min-w-64 px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      <Avatar name={p.client_name} />
-                      <div>
-                        <Link
-                          href={`/projects/${p.project_id}`}
-                          className="font-bold text-slate-900 hover:text-brand-600"
-                        >
-                          {p.project_name || "（案件名なし）"}
-                        </Link>
-                        <p className="text-xs text-slate-500">
-                          {clientLabel(p.client_name)} ・ {p.code}
-                          {p.business_name && ` ・ ${p.business_name}`}
-                        </p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusBadge status={p.status} />
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-slate-600">
-                    {formatMonth(p.revenue_month)}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-slate-900">
-                    {formatYen(p.revenue_excl_tax)}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-slate-600">
-                    {formatYen(p.cost)}
-                  </td>
-                  <td
-                    className={`whitespace-nowrap px-4 py-3 text-right font-bold tabular-nums ${
-                      p.gross_profit < 0 ? "text-rose-700" : "text-slate-900"
-                    }`}
-                  >
-                    {formatYen(p.gross_profit)}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3">
-                    <MarginBar margin={p.gross_margin} />
-                  </td>
-                </tr>
-              ))}
-              {(profits ?? []).length === 0 && (
-                <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-slate-500">
-                    該当する案件がありません。
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <ProjectMargins
+        projects={periodProjects}
+        unlinkedCost={unlinkedCost}
+        undatedCount={undatedCount}
+      />
+
+      <div className="mt-5 grid items-start gap-5 lg:grid-cols-2">
+        <ClientMix clients={summarizeClients(profits, inPeriod)} />
+        <BusinessMix businesses={summarizeBusinesses(periodProjects)} />
+      </div>
 
       <section aria-label="月次サマリー" className={`${cardClass} mt-5`}>
         <h2 className="p-5 pb-2 text-base font-bold text-slate-900 sm:px-6">月次サマリー</h2>
@@ -388,18 +270,5 @@ export default async function DashboardPage({
         </div>
       </section>
     </div>
-  );
-}
-
-function MarginBar({ margin }: { margin: number | null }) {
-  if (margin === null) return <span className="text-slate-500">—</span>;
-  const width = Math.min(100, Math.max(0, margin * 100));
-  return (
-    <span className="flex items-center gap-2">
-      <span aria-hidden className="h-2 w-16 overflow-hidden rounded-full bg-emerald-100">
-        <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${width}%` }} />
-      </span>
-      <span className="tabular-nums text-slate-700">{formatPercent(margin)}</span>
-    </span>
   );
 }
