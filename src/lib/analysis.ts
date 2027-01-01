@@ -52,10 +52,12 @@ function clientKey(name: string): string {
 /** この文字数以上の名前が、別の名前の先頭と一致したら同じ顧客とみなす（「〇〇」と「〇〇商店」） */
 const PREFIX_MIN = 4;
 
+/** 受注回数（min 回以上）による顧客の区分。多い順に並べ、最初に当てはまったものにする */
 export const CLIENT_TIERS = [
-  { value: "loyal", label: "ロイヤル", rule: "取引3件以上", color: "bg-sales" },
-  { value: "repeat", label: "リピート", rule: "取引2件", color: "bg-repeat" },
-  { value: "new", label: "新規", rule: "取引1件", color: "bg-cost" },
+  { value: "loyal", label: "ロイヤル", rule: "受注5回以上", min: 5, color: "bg-sales" },
+  { value: "regular", label: "準ロイヤル", rule: "受注3〜4回", min: 3, color: "bg-tier-regular" },
+  { value: "repeat", label: "リピート", rule: "受注2回", min: 2, color: "bg-tier-repeat" },
+  { value: "new", label: "新規", rule: "受注1回", min: 1, color: "bg-cost" },
 ] as const;
 
 export type ClientTier = (typeof CLIENT_TIERS)[number]["value"];
@@ -65,14 +67,14 @@ export type ClientSummary = {
   /** 同じ顧客としてまとめた、登録どおりの名前 */
   names: string[];
   tier: ClientTier;
-  /** 全期間の取引件数（失注と、売上が0円の案件は数えない） */
+  /** 全期間の受注回数（失注と、売上が0円の案件は数えない） */
   orders: number;
   /** 表示中の期間だけの集計 */
   totals: Totals;
 };
 
 /**
- * 顧客ごとに集計する。区分は全期間の取引件数で決め、金額は期間内の案件だけを足す。
+ * 顧客ごとに集計する。区分は全期間の受注回数で決め、金額は期間内の案件だけを足す。
  * 期間内に売上のない顧客は含めない
  */
 export function summarizeClients(
@@ -96,7 +98,7 @@ export function summarizeClients(
       for (const p of rows) uses.set(p.client_name, (uses.get(p.client_name) ?? 0) + 1);
       const names = [...uses].sort((a, b) => b[1] - a[1]).map(([name]) => name);
       const orders = rows.filter((p) => Number(p.revenue_excl_tax) > 0).length;
-      const tier: ClientTier = orders >= 3 ? "loyal" : orders === 2 ? "repeat" : "new";
+      const tier = CLIENT_TIERS.find((t) => orders >= t.min)?.value ?? "new";
       return { name: names[0], names, tier, orders, totals: summarize(rows.filter(inPeriod)) };
     })
     .filter((c) => c.totals.revenue > 0)

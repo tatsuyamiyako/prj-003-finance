@@ -61,7 +61,7 @@ export default async function DashboardPage({
 
   const [{ data: allProfits }, { data: allMonthly }, { data: allProjects }, { data: periodExpenses }] =
     await Promise.all([
-      // 顧客の区分は全期間の取引件数で決めるため、期間で絞らずに読み込む
+      // 顧客の区分は全期間の受注回数で決めるため、期間で絞らずに読み込む
       supabase
         .from("project_profits")
         .select("*")
