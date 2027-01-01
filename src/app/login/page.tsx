@@ -28,9 +28,10 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
-      <div className="w-full max-w-sm rounded-lg border border-slate-200 bg-white p-8 shadow-sm">
-        <h1 className="text-xl font-semibold text-slate-900">財務管理</h1>
+    <main className="flex min-h-screen items-center justify-center bg-brand-950 p-6 font-app">
+      <div className="w-full max-w-sm rounded-2xl bg-white p-8 shadow-xl">
+        <p className="text-sm font-bold tracking-wide text-brand-600">BRÜSCAPE</p>
+        <h1 className="mt-1 text-2xl font-bold text-slate-900">財務管理</h1>
         <p className="mt-1 text-sm text-slate-500">
           社内メンバー専用
         </p>
@@ -49,7 +50,7 @@ export default function LoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base text-slate-900 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-200"
             />
           </div>
 
@@ -66,7 +67,7 @@ export default function LoginPage() {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base text-slate-900 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-200"
             />
           </div>
 
@@ -75,7 +76,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            className="w-full rounded-lg bg-brand-600 px-4 py-3 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {loading ? "ログイン中..." : "ログイン"}
           </button>

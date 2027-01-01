@@ -21,8 +21,8 @@ export default async function EditProjectPage(
 
   return (
     <div>
-      <h1 className="text-xl font-semibold text-slate-900">案件編集</h1>
-      <div className="mt-4">
+      <h1 className="text-2xl font-bold text-slate-900">案件編集</h1>
+      <div className="mt-5">
         <ProjectForm
           businesses={(businesses ?? []) as Business[]}
           members={(members ?? []) as Member[]}

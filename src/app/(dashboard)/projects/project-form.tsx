@@ -2,11 +2,12 @@
 
 import { useState, type ComponentProps } from "react";
 import type { Business, Member, Project } from "@/lib/types";
-import { PROJECT_STATUSES, INVOICE_STATUSES, PAYMENT_STATUSES } from "@/lib/types";
+import { PROJECT_STATUSES, INVOICE_STATUSES, PAYMENT_STATUSES, STATUS_COLORS } from "@/lib/types";
+import { Coins, FileText, Flag, Users } from "lucide-react";
 import type { ActionState } from "./actions";
 import { FormActions, SafeForm } from "../safe-form";
 import { SplitMembersField } from "../split-members-field";
-import { FormField, FormSection, inputClass } from "../ui";
+import { ChoiceField, FormField, FormSection, inputClass } from "../ui";
 
 type Props = {
   businesses: Business[];
@@ -16,6 +17,12 @@ type Props = {
   action: (formData: FormData) => Promise<ActionState>;
 };
 
+// 仕事が進む順に並べ、失注は最後に置く
+const STATUS_OPTIONS = [...PROJECT_STATUSES.slice(1), PROJECT_STATUSES[0]].map((s) => ({
+  ...s,
+  mark: <span className={`h-2.5 w-2.5 rounded-full ${STATUS_COLORS[s.value].dot}`} />,
+}));
+
 export function ProjectForm({ businesses, members, project, nextCodeNumber, action }: Props) {
   const [exclTax, setExclTax] = useState(project?.revenue_excl_tax ?? 0);
   const [inclTax, setInclTax] = useState(project?.revenue_incl_tax ?? 0);
@@ -23,10 +30,10 @@ export function ProjectForm({ businesses, members, project, nextCodeNumber, acti
     <SafeForm action={action} className="max-w-3xl space-y-5">
       {project && <input type="hidden" name="id" value={project.id} />}
 
-      <FormSection title="基本情報">
+      <FormSection title="基本情報" icon={FileText}>
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="案件コード" required>
-            <span className="flex items-center rounded-md border border-slate-300 focus-within:border-slate-900 focus-within:ring-1 focus-within:ring-slate-900">
+            <span className="flex items-center rounded-lg border border-slate-300 bg-white focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-200">
               <span className="select-none pl-3 text-base text-slate-500 sm:text-sm">PRJ-</span>
               <input
                 type="text"
@@ -36,7 +43,7 @@ export function ProjectForm({ businesses, members, project, nextCodeNumber, acti
                 pattern="[0-9]+"
                 defaultValue={project?.code?.replace(/^PRJ-/, "") ?? nextCodeNumber ?? ""}
                 placeholder="001"
-                className="w-full rounded-r-md border-0 px-1 py-2 text-base text-slate-900 outline-none sm:text-sm"
+                className="w-full rounded-r-lg border-0 bg-transparent px-1 py-2.5 text-base text-slate-900 outline-none sm:text-sm"
               />
             </span>
           </FormField>
@@ -85,7 +92,7 @@ export function ProjectForm({ businesses, members, project, nextCodeNumber, acti
         </FormField>
       </FormSection>
 
-      <FormSection title="金額と時期">
+      <FormSection title="金額と時期" icon={Coins}>
         <div className="grid gap-4 sm:grid-cols-3">
           <FormField label="売上（税抜）" hint="税込と自動で連動します">
             <YenInput
@@ -133,11 +140,26 @@ export function ProjectForm({ businesses, members, project, nextCodeNumber, acti
         </div>
       </FormSection>
 
-      <FormSection title="進み具合">
-        <div className="grid gap-4 sm:grid-cols-3">
-          <SelectField label="ステータス" name="status" options={PROJECT_STATUSES} defaultValue={project?.status ?? "won"} />
-          <SelectField label="請求書" name="invoice_status" options={INVOICE_STATUSES} defaultValue={project?.invoice_status ?? "not_sent"} />
-          <SelectField label="着金" name="payment_status" options={PAYMENT_STATUSES} defaultValue={project?.payment_status ?? "unpaid"} />
+      <FormSection title="進み具合" icon={Flag}>
+        <ChoiceField
+          label="ステータス"
+          name="status"
+          options={STATUS_OPTIONS}
+          defaultValue={project?.status ?? "won"}
+        />
+        <div className="grid gap-5 sm:grid-cols-2">
+          <ChoiceField
+            label="請求書"
+            name="invoice_status"
+            options={INVOICE_STATUSES}
+            defaultValue={project?.invoice_status ?? "not_sent"}
+          />
+          <ChoiceField
+            label="着金"
+            name="payment_status"
+            options={PAYMENT_STATUSES}
+            defaultValue={project?.payment_status ?? "unpaid"}
+          />
         </div>
         <FormField label="ネクストアクション" hint="案件一覧にも表示されます">
           <input
@@ -149,8 +171,12 @@ export function ProjectForm({ businesses, members, project, nextCodeNumber, acti
         </FormField>
       </FormSection>
 
-      <FormSection title="分配・メモ">
-        <SplitMembersField members={members} selected={project?.split_member_ids} />
+      <FormSection title="分配・メモ" icon={Users}>
+        <SplitMembersField
+          members={members}
+          selected={project?.split_member_ids}
+          recordDate={project?.payment_month}
+        />
         <FormField label="備考">
           <textarea
             name="notes"
@@ -177,29 +203,5 @@ function YenInput(props: ComponentProps<"input">) {
       className={inputClass}
       {...props}
     />
-  );
-}
-
-function SelectField({
-  label,
-  name,
-  options,
-  defaultValue,
-}: {
-  label: string;
-  name: string;
-  options: readonly { value: string; label: string }[];
-  defaultValue: string;
-}) {
-  return (
-    <FormField label={label}>
-      <select name={name} defaultValue={defaultValue} className={inputClass}>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </FormField>
   );
 }

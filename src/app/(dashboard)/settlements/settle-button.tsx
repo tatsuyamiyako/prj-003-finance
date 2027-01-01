@@ -17,7 +17,7 @@ export function SettleButton({
   isSettled: boolean;
 }) {
   return (
-    <SafeForm action={toggleSettlement} className="inline">
+    <SafeForm action={toggleSettlement}>
       <input type="hidden" name="month" value={month} />
       <input type="hidden" name="member_id" value={memberId} />
       <input type="hidden" name="is_settled" value={String(isSettled)} />
@@ -33,7 +33,7 @@ export function SettleButton({
         className={
           isSettled
             ? "whitespace-nowrap text-xs text-slate-600 underline hover:text-slate-900"
-            : "whitespace-nowrap rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            : "w-full rounded-lg bg-brand-50 px-3 py-2.5 text-sm font-bold text-brand-700 hover:bg-brand-100"
         }
       >
         {isSettled ? "未精算に戻す" : "精算済みにする"}

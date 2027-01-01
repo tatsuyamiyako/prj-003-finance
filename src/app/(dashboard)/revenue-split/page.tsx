@@ -1,7 +1,9 @@
+import { PieChart } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { formatYen, formatMonth, monthOptions, clientLabel } from "@/lib/types";
+import { type Member, formatYen, formatMonth, monthOptions, clientLabel } from "@/lib/types";
+import { isMemberOn } from "@/lib/members";
 import { FilterForm } from "../filter-form";
-import { PageHeader, StatCard, thClass, theadRowClass } from "../ui";
+import { Avatar, EmptyState, PageHeader, cardClass } from "../ui";
 
 type Project = {
   id: string;
@@ -12,12 +14,6 @@ type Project = {
   revenue_incl_tax: number;
   payment_month: string | null;
   split_member_ids: string[] | null;
-};
-
-type Member = {
-  id: string;
-  name: string;
-  is_settlement_participant: boolean;
 };
 
 type MemberRevenue = {
@@ -45,15 +41,17 @@ export default async function RevenueSplitPage({
       .order("payment_month", { ascending: false }),
     supabase
       .from("members")
-      .select("id, name, is_settlement_participant")
+      .select("*")
       .eq("is_active", true)
       .order("name"),
   ]);
 
   const allMembers = (members ?? []) as Member[];
-  const settlementIds = allMembers
-    .filter((m) => m.is_settlement_participant)
-    .map((m) => m.id);
+  // 割り勘対象が「全員」の案件は、入金月の初日に在籍していた人で分ける
+  const participantIdsOn = (date: string) =>
+    allMembers
+      .filter((m) => m.is_settlement_participant && isMemberOn(m, date))
+      .map((m) => m.id);
 
   const allProjects = (projects ?? []) as Project[];
 
@@ -67,7 +65,7 @@ export default async function RevenueSplitPage({
     const pm = p.payment_month!.slice(0, 7);
     const splitIds = p.split_member_ids && p.split_member_ids.length > 0
       ? p.split_member_ids
-      : settlementIds;
+      : participantIdsOn(p.payment_month!);
     const share = splitIds.length > 0 ? Math.round(p.revenue_incl_tax / splitIds.length) : 0;
 
     if (!revenueByMonth.has(pm)) revenueByMonth.set(pm, new Map());
@@ -111,85 +109,98 @@ export default async function RevenueSplitPage({
         description="入金月ごとの、メンバーごとの売上配分（税込）です。"
       />
 
-      <FilterForm
-        action="/revenue-split"
-        clearHref={month ? "/revenue-split" : undefined}
-        filters={[
-          {
-            name: "month",
-            label: "入金月",
-            value: month ?? "",
-            options: [
-              { value: "", label: "すべて" },
-              ...monthOptions(allProjects.map((p) => p.payment_month)),
-            ],
-          },
-        ]}
-      />
+      <div className={`${cardClass} mt-5 p-4 sm:p-5`}>
+        <FilterForm
+          action="/revenue-split"
+          clearHref={month ? "/revenue-split" : undefined}
+          filters={[
+            {
+              name: "month",
+              label: "入金月",
+              value: month ?? "",
+              active: !!month,
+              options: [
+                { value: "", label: "すべて" },
+                ...monthOptions(allProjects.map((p) => p.payment_month)),
+              ],
+            },
+          ]}
+        />
+      </div>
 
       {!month && grandTotals.size > 0 && (
-        <div className="mt-6">
-          <h2 className="text-sm font-semibold text-slate-900">累計</h2>
-          <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <section aria-label="累計" className="mt-5 rounded-2xl bg-brand-600 p-5 text-white sm:p-6">
+          <h2 className="text-sm font-bold text-brand-100">累計</h2>
+          <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {allMembers
               .filter((m) => grandTotals.has(m.id))
               .map((m) => (
-                <StatCard key={m.id} label={m.name} value={formatYen(grandTotals.get(m.id) ?? 0)} />
+                <li key={m.id} className="flex items-center gap-3 rounded-xl bg-white/10 p-4">
+                  <span className="rounded-full ring-2 ring-white/70">
+                    <Avatar name={m.name} round />
+                  </span>
+                  <span>
+                    <span className="block text-sm text-brand-100">{m.name}</span>
+                    <span className="block text-2xl font-bold tabular-nums">
+                      {formatYen(grandTotals.get(m.id) ?? 0)}
+                    </span>
+                  </span>
+                </li>
               ))}
-          </div>
-        </div>
+          </ul>
+        </section>
       )}
 
       {sortedMonths.length === 0 && (
-        <p className="mt-8 text-center text-slate-500">
-          入金月が設定された案件がありません。
-        </p>
+        <EmptyState icon={PieChart}>入金月が設定された案件がありません。</EmptyState>
       )}
 
       {sortedMonths.map((pm) => {
-        const monthMap = revenueByMonth.get(pm)!;
-        const memberRevs = [...monthMap.values()].sort((a, b) => b.amount - a.amount);
+        const memberRevs = [...revenueByMonth.get(pm)!.values()].sort((a, b) => b.amount - a.amount);
         const monthTotal = memberRevs.reduce((s, r) => s + r.amount, 0);
 
         return (
-          <div key={pm} className="mt-6">
-            <h2 className="flex items-baseline gap-2 text-sm font-semibold text-slate-700">
+          <section key={pm} className={`${cardClass} mt-5 p-5 sm:p-6`}>
+            <h2 className="flex items-baseline justify-between gap-2 text-lg font-bold text-slate-900">
               {formatMonth(pm)}
-              <span className="text-xs font-normal text-slate-500">
+              <span className="text-sm font-medium tabular-nums text-slate-600">
                 合計 {formatYen(monthTotal)}
               </span>
             </h2>
-            <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200">
-              <table className="min-w-full text-sm">
-                <thead>
-                  <tr className={theadRowClass}>
-                    <th className={thClass}>メンバー</th>
-                    <th className={`${thClass} text-right`}>売上配分</th>
-                    <th className={thClass}>内訳</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {memberRevs.map((r) => (
-                    <tr key={r.memberId} className="hover:bg-slate-50">
-                      <td className="whitespace-nowrap px-3 py-2 font-medium text-slate-900">{r.memberName}</td>
-                      <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-slate-700">
-                        {formatYen(r.amount)}
-                      </td>
-                      <td className="min-w-64 px-3 py-2 text-slate-600">
-                        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
-                          {r.projects.map((p) => (
-                            <span key={p.code} className="tabular-nums">
-                              {p.code} {p.name ?? clientLabel(p.clientName)}: {formatYen(p.share)}
-                            </span>
-                          ))}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+            <ul className="mt-4 space-y-5">
+              {memberRevs.map((r) => (
+                <li key={r.memberId}>
+                  <div className="flex items-center gap-3">
+                    <Avatar name={r.memberName} round />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="font-bold text-slate-900">{r.memberName}</span>
+                        <span className="text-lg font-bold tabular-nums text-slate-900">
+                          {formatYen(r.amount)}
+                        </span>
+                      </div>
+                      <div aria-hidden className="mt-1 h-2 rounded-full bg-slate-100">
+                        <div
+                          className="h-full rounded-full bg-sales"
+                          style={{ width: `${monthTotal > 0 ? (r.amount / monthTotal) * 100 : 0}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  <ul className="mt-2 flex flex-wrap gap-1.5 pl-12">
+                    {r.projects.map((p) => (
+                      <li
+                        key={p.code}
+                        className="rounded-md bg-slate-100 px-2 py-1 text-xs tabular-nums text-slate-700"
+                      >
+                        {p.name || clientLabel(p.clientName)} {formatYen(p.share)}
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          </section>
         );
       })}
     </div>

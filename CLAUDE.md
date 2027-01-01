@@ -47,6 +47,8 @@ BRÜSCAPE 社内専用の財務・案件管理アプリ。社外公開しない�
 
 ビュー: `project_profits` / `monthly_summary` / `advance_balances`
 
+**メンバーがチームを離れたら `src/lib/members.ts` の `LEFT_ON` に ID と離脱日を足す。** DB の `is_active` を false にしたり行を削除したりしない（過去の月の精算額・売上配分が変わるため）。
+
 **残置（未使用・削除禁止）**: `tasks` / `daily_task_picks` / `project_phases` / `schedules`（`phase` カラム含む） / `schedule_items`
 タスク管理機能は 2026-08-27 に分離・削除済み（コミット f4f1bde）。UI 側の参照は消したが、DB は将来の独立タスクアプリのために残している。
 スケジュール機能（`/schedules`・`/gantt`・Google カレンダー連携）は 2026-12-22 に使わなくなったため画面とコードを削除した。登録済みデータと Google カレンダー上の予定は残している。戻すときは git 履歴から復元する。

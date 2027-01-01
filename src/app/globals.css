@@ -10,6 +10,20 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-app: var(--font-geist-sans), "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+}
+
+@theme {
+  --color-brand-50: #eaf1ff;
+  --color-brand-100: #d3e1ff;
+  --color-brand-200: #adc6ff;
+  --color-brand-600: #2458e6;
+  --color-brand-700: #1b46c2;
+  --color-brand-900: #14245c;
+  --color-brand-950: #0f1b47;
+  --color-canvas: #f2f5fd;
+  --color-sales: #257de0;
+  --color-cost: #f47230;
 }
 
 body {

@@ -3,10 +3,13 @@
 import { useState } from "react";
 import type { Expense, ExpenseCategory, Member, Project } from "@/lib/types";
 import { clientLabel } from "@/lib/types";
+import { isMemberOn } from "@/lib/members";
+import { CalendarDays, ShoppingBag, Users } from "lucide-react";
 import { todayInJapan } from "@/lib/project-views";
 import { FormActions, SafeForm } from "../safe-form";
 import { SplitMembersField } from "../split-members-field";
-import { FormField, FormSection, inputClass } from "../ui";
+import { CategoryIcon } from "../category-icon";
+import { Avatar, ChoiceField, FormField, FormSection, inputClass } from "../ui";
 
 type Props = {
   projects: Pick<Project, "id" | "code" | "client_name" | "name">[];
@@ -19,32 +22,32 @@ type Props = {
 export function ExpenseForm({ projects, categories, members, expense, action }: Props) {
   const [recurring, setRecurring] = useState(false);
   const isEdit = !!expense;
-  // 無効になったメンバーも、登録済みの立替者なら残す（選択肢にないと保存時に消えるため）
-  const payers = members.filter((m) => m.is_active || m.id === expense?.paid_by_member_id);
+  const today = todayInJapan();
+  // 離脱したメンバーも、登録済みの立替者なら残す（選択肢にないと保存時に消えるため）
+  const payers = members.filter((m) => isMemberOn(m, today) || m.id === expense?.paid_by_member_id);
 
   return (
     <SafeForm action={action} className="max-w-3xl space-y-5">
       {expense && <input type="hidden" name="id" value={expense.id} />}
 
-      <FormSection title="いつ・いくら">
-        <div className="flex flex-wrap gap-x-6 gap-y-3">
-          <label className="flex items-center gap-2 text-sm text-slate-700">
-            <input
-              type="checkbox"
-              name="is_fixed"
-              value="true"
-              defaultChecked={expense?.is_fixed ?? false}
-              className="h-4 w-4"
-            />
-            固定費
-          </label>
+      <FormSection title="いつ・いくら" icon={CalendarDays}>
+        <div className="flex flex-wrap items-end gap-x-6 gap-y-4">
+          <ChoiceField
+            label="種別"
+            name="is_fixed"
+            options={[
+              { value: "false", label: "変動費" },
+              { value: "true", label: "固定費" },
+            ]}
+            defaultValue={String(expense?.is_fixed ?? false)}
+          />
           {!isEdit && (
-            <label className="flex items-center gap-2 text-sm text-slate-700">
+            <label className="flex min-h-10 items-center gap-2 text-sm text-slate-700">
               <input
                 type="checkbox"
                 checked={recurring}
                 onChange={(e) => setRecurring(e.target.checked)}
-                className="h-4 w-4"
+                className="h-4 w-4 accent-brand-600"
               />
               毎月分をまとめて登録
             </label>
@@ -67,7 +70,7 @@ export function ExpenseForm({ projects, categories, members, expense, action }: 
                 type="date"
                 name="incurred_on"
                 required
-                defaultValue={expense?.incurred_on ?? todayInJapan()}
+                defaultValue={expense?.incurred_on ?? today}
                 className={inputClass}
               />
             </FormField>
@@ -89,7 +92,7 @@ export function ExpenseForm({ projects, categories, members, expense, action }: 
         </div>
       </FormSection>
 
-      <FormSection title="何に使ったか">
+      <FormSection title="何に使ったか" icon={ShoppingBag}>
         <FormField label="内容" required>
           <input
             type="text"
@@ -100,59 +103,59 @@ export function ExpenseForm({ projects, categories, members, expense, action }: 
             className={inputClass}
           />
         </FormField>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="案件" required hint="案件に紐づかない費用は「全社共通」を選びます">
-            <select
-              name="project_id"
-              required
-              defaultValue={expense ? (expense.project_id ?? "__common__") : ""}
-              className={inputClass}
-            >
-              <option value="" disabled>
-                選択してください
-              </option>
-              <option value="__common__">全社共通</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.code} — {clientLabel(p.client_name)}
-                  {p.name ? ` / ${p.name}` : ""}
-                </option>
-              ))}
-            </select>
-          </FormField>
-          <FormField label="カテゴリ">
-            <select
-              name="category_id"
-              defaultValue={expense?.category_id ?? ""}
-              className={inputClass}
-            >
-              <option value="">未分類</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </FormField>
-        </div>
-      </FormSection>
-
-      <FormSection title="立替・メモ">
-        <FormField label="立替者">
+        <FormField label="案件" required hint="案件に紐づかない費用は「全社共通」を選びます">
           <select
-            name="paid_by_member_id"
-            defaultValue={expense?.paid_by_member_id ?? ""}
+            name="project_id"
+            required
+            defaultValue={expense ? (expense.project_id ?? "__common__") : ""}
             className={inputClass}
           >
-            <option value="">選択なし</option>
-            {payers.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
+            <option value="" disabled>
+              選択してください
+            </option>
+            <option value="__common__">全社共通</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.code} — {clientLabel(p.client_name)}
+                {p.name ? ` / ${p.name}` : ""}
               </option>
             ))}
           </select>
         </FormField>
-        <SplitMembersField members={members} selected={expense?.split_member_ids} />
+        <ChoiceField
+          label="カテゴリ"
+          name="category_id"
+          options={[
+            ...categories.map((c) => ({
+              value: c.id,
+              label: c.name,
+              mark: <CategoryIcon name={c.name} small />,
+            })),
+            { value: "", label: "未分類" },
+          ]}
+          defaultValue={expense?.category_id ?? ""}
+        />
+      </FormSection>
+
+      <FormSection title="立替・メモ" icon={Users}>
+        <ChoiceField
+          label="立替者"
+          name="paid_by_member_id"
+          options={[
+            ...payers.map((m) => ({
+              value: m.id,
+              label: m.name,
+              mark: <Avatar name={m.name} round />,
+            })),
+            { value: "", label: "選択なし" },
+          ]}
+          defaultValue={expense?.paid_by_member_id ?? ""}
+        />
+        <SplitMembersField
+          members={members}
+          selected={expense?.split_member_ids}
+          recordDate={expense?.incurred_on}
+        />
         <FormField label="備考">
           <textarea
             name="notes"

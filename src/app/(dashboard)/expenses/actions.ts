@@ -55,7 +55,8 @@ export async function createExpense(formData: FormData) {
   }
 
   revalidatePath("/expenses");
-  redirect("/expenses");
+  // 一覧は月ごとの表示なので、登録した月を開く
+  redirect(`/expenses?month=${(monthFrom && monthTo ? monthFrom : (formData.get("incurred_on") as string)).slice(0, 7)}`);
 }
 
 export async function updateExpense(formData: FormData) {
@@ -87,7 +88,8 @@ export async function updateExpense(formData: FormData) {
 
   if (error) throw new Error(error.message);
   revalidatePath("/expenses");
-  redirect("/expenses");
+  // 一覧は月ごとの表示なので、登録した月を開く
+  redirect(`/expenses?month=${(formData.get("incurred_on") as string).slice(0, 7)}`);
 }
 
 export async function deleteExpense(formData: FormData) {
