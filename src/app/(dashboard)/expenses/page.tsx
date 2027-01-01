@@ -16,6 +16,7 @@ type ExpenseRow = {
   description: string;
   amount: number;
   is_fixed: boolean;
+  is_billable: boolean;
   project: { code: string; name: string | null } | null;
   category: { name: string } | null;
   paid_by: { name: string } | null;
@@ -224,6 +225,7 @@ export default async function ExpensesPage({
                       {e.description}
                     </Link>
                     {e.is_fixed && <Badge tone="blue">固定費</Badge>}
+                    {e.is_billable && <Badge tone="green">実費請求</Badge>}
                   </div>
                   <p className="mt-0.5 text-xs text-slate-500">
                     {isAll && `${formatDay(e.incurred_on)} ・ `}

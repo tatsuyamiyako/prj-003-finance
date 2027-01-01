@@ -9,13 +9,20 @@ export default async function InvoicePage(
   const { id } = await props.params;
   const supabase = await createClient();
 
-  const { data: project } = await supabase
-    .from("projects")
-    .select("*")
-    .eq("id", id)
-    .single();
+  const [{ data: project }, { data: expenses, error }] = await Promise.all([
+    supabase.from("projects").select("*").eq("id", id).single(),
+    supabase
+      .from("expenses")
+      .select("description, amount")
+      .eq("project_id", id)
+      .eq("is_billable", true)
+      .order("incurred_on")
+      .order("created_at"),
+  ]);
 
   if (!project) notFound();
+  // 読み込めないまま開くと実費の請求漏れに気づけないため、画面を出さない
+  if (error) throw new Error(error.message);
 
-  return <InvoiceEditor project={project as Project} />;
+  return <InvoiceEditor project={project as Project} billableExpenses={expenses} />;
 }

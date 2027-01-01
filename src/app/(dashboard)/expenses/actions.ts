@@ -4,6 +4,16 @@ import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+/** 案件に紐付かない経費は請求先がないので、実費請求にしない */
+function projectFields(formData: FormData) {
+  const value = formData.get("project_id") as string;
+  const projectId = value === "__common__" ? null : value || null;
+  return {
+    project_id: projectId,
+    is_billable: projectId !== null && formData.get("is_billable") === "true",
+  };
+}
+
 function monthRange(from: string, to: string): string[] {
   const dates: string[] = [];
   const [y1, m1] = from.split("-").map(Number);
@@ -24,14 +34,13 @@ export async function createExpense(formData: FormData) {
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
 
-  const projectId = formData.get("project_id") as string;
   const monthFrom = formData.get("month_from") as string | null;
   const monthTo = formData.get("month_to") as string | null;
 
   const splitIds = formData.getAll("split_member_ids") as string[];
 
   const base = {
-    project_id: projectId === "__common__" ? null : projectId || null,
+    ...projectFields(formData),
     category_id: (formData.get("category_id") as string) || null,
     description: formData.get("description") as string,
     amount: Number(formData.get("amount")) || 0,
@@ -67,7 +76,6 @@ export async function updateExpense(formData: FormData) {
   if (!user) throw new Error("Unauthorized");
 
   const id = formData.get("id") as string;
-  const projectId = formData.get("project_id") as string;
 
   const splitIds = formData.getAll("split_member_ids") as string[];
 
@@ -75,7 +83,7 @@ export async function updateExpense(formData: FormData) {
     .from("expenses")
     .update({
       incurred_on: formData.get("incurred_on") as string,
-      project_id: projectId === "__common__" ? null : projectId || null,
+      ...projectFields(formData),
       category_id: (formData.get("category_id") as string) || null,
       description: formData.get("description") as string,
       amount: Number(formData.get("amount")) || 0,
