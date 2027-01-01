@@ -136,7 +136,7 @@ export function ExpenseForm({ projects, categories, members, expense, action }: 
             <span className="text-sm">
               <span className="block font-medium text-slate-900">お客さんに実費で請求する</span>
               <span className="mt-0.5 block text-xs text-slate-500">
-                この案件の請求書を開くと、品目に「内容」と金額が自動で入ります
+                この案件の請求書を開くと、品目に「内容」と金額が自動で入ります。利益の計算では経費に数えません
               </span>
             </span>
           </label>

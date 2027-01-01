@@ -77,10 +77,11 @@ export default async function ExpensesPage({
 
   const [{ data }, { data: monthRows }] = await Promise.all([
     query,
-    supabase.from("monthly_summary").select("month").gt("cost", 0),
+    supabase.from("monthly_summary").select("month").or("cost.gt.0,billable_cost.gt.0"),
   ]);
   const expenses = (data ?? []) as ExpenseRow[];
   const total = sum(expenses);
+  const billableTotal = sum(expenses.filter((e) => e.is_billable));
   const fixedTotal = sum(expenses.filter((e) => e.is_fixed));
 
   const months = monthOptions([
@@ -126,6 +127,11 @@ export default async function ExpensesPage({
           </div>
           <p className="mt-5 text-center text-4xl font-bold tabular-nums">{formatYen(total)}</p>
           <p className="mt-1 text-center text-sm text-brand-100">{expenses.length}件</p>
+          {billableTotal > 0 && (
+            <p className="mt-1 text-center text-xs text-brand-100">
+              うち実費請求 {formatYen(billableTotal)}（利益の計算には含めません）
+            </p>
+          )}
           {!type && (
             <dl className="mt-5 grid grid-cols-2 gap-3 text-center">
               {[

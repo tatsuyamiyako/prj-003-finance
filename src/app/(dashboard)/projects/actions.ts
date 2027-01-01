@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { NEW_BUSINESS } from "@/lib/types";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -11,6 +12,35 @@ function toDate(v: string | null): string | null {
 
 export type ActionState = { error?: string } | undefined;
 
+/**
+ * 選ばれた事業の ID を返す。「新しい事業を追加」なら事業を登録してその ID を返す。
+ * 同じ名前の事業があれば使い回すので、案件の保存に失敗してやり直しても重複しない
+ */
+async function resolveBusinessId(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  formData: FormData,
+): Promise<{ id: string | null } | { error: string }> {
+  const selected = (formData.get("business_id") as string) || null;
+  if (selected !== NEW_BUSINESS) return { id: selected };
+
+  const name = ((formData.get("new_business_name") as string) || "").trim();
+  if (!name) return { error: "新しい事業の名前を入力してください" };
+
+  const { data, error } = await supabase.from("businesses").select("id, name, sort_order");
+  if (error) return { error: error.message };
+  const normalize = (v: string) => v.normalize("NFKC").toLowerCase().replace(/\s/g, "");
+  const existing = data.find((b) => normalize(b.name) === normalize(name));
+  if (existing) return { id: existing.id };
+
+  const { data: created, error: insertError } = await supabase
+    .from("businesses")
+    .insert({ name, sort_order: Math.max(0, ...data.map((b) => b.sort_order)) + 1 })
+    .select("id")
+    .single();
+  if (insertError) return { error: `事業を追加できませんでした: ${insertError.message}` };
+  return { id: created.id };
+}
+
 export async function createProject(formData: FormData): Promise<ActionState> {
   const supabase = await createClient();
   const {
@@ -20,11 +50,14 @@ export async function createProject(formData: FormData): Promise<ActionState> {
 
   const code = `PRJ-${formData.get("code_number") as string}`;
   const splitIds = formData.getAll("split_member_ids") as string[];
+  const business = await resolveBusinessId(supabase, formData);
+  if ("error" in business) return business;
+
   const { error } = await supabase.from("projects").insert({
     code,
     name: (formData.get("name") as string) || null,
     client_name: formData.get("client_name") as string,
-    business_id: (formData.get("business_id") as string) || null,
+    business_id: business.id,
     summary: (formData.get("summary") as string) || null,
     revenue_excl_tax: Number(formData.get("revenue_excl_tax")) || 0,
     revenue_incl_tax: Number(formData.get("revenue_incl_tax")) || 0,
@@ -59,13 +92,16 @@ export async function updateProject(formData: FormData): Promise<ActionState> {
   const id = formData.get("id") as string;
   const code = `PRJ-${formData.get("code_number") as string}`;
   const splitIds = formData.getAll("split_member_ids") as string[];
+  const business = await resolveBusinessId(supabase, formData);
+  if ("error" in business) return business;
+
   const { error } = await supabase
     .from("projects")
     .update({
       code,
       name: (formData.get("name") as string) || null,
       client_name: formData.get("client_name") as string,
-      business_id: (formData.get("business_id") as string) || null,
+      business_id: business.id,
       summary: (formData.get("summary") as string) || null,
       revenue_excl_tax: Number(formData.get("revenue_excl_tax")) || 0,
       revenue_incl_tax: Number(formData.get("revenue_incl_tax")) || 0,
