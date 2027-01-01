@@ -2,11 +2,13 @@ import Link from "next/link";
 import { formatMonth, formatPercent, formatYen } from "@/lib/types";
 import {
   totalByCategory,
-  totalByCategoryAndMonth,
   totalByDescription,
+  trendByCategory,
+  trendByDescription,
   type Breakdown,
 } from "@/lib/expense-categories";
 import { CategoryIcon } from "./category-icon";
+import { CategoryTrend } from "./category-trend";
 import { cardClass, thClass, theadRowClass } from "./ui";
 
 /** 項目ごとの金額の棒。行を押すと、その項目の経費だけを見られる */
@@ -96,8 +98,7 @@ export function ExpenseMix({
   /** 経費の画面に渡す期間 */
   period: string;
 }) {
-  const categories = totalByCategory(rows);
-  const byMonth = totalByCategoryAndMonth(rows);
+  const categories = trendByCategory(rows, months);
   const hrefFor = (key: string) => `/expenses?month=${period}&category=${key}`;
 
   return (
@@ -127,45 +128,101 @@ export function ExpenseMix({
           <summary className="cursor-pointer px-5 py-4 text-sm font-medium text-brand-600 hover:bg-brand-50/60 sm:px-6">
             項目ごとの月の推移を見る
           </summary>
-          <div className="overflow-x-auto border-t border-slate-100">
-            <table className="min-w-full text-sm">
-              <thead>
-                <tr className={theadRowClass}>
-                  <th className={`${thClass} sticky left-0 bg-white`}>項目</th>
-                  {months.map((m) => (
-                    <th key={m} className={`${thClass} text-right`}>
-                      {formatMonth(m)}
-                    </th>
-                  ))}
-                  <th className={`${thClass} text-right`}>合計</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {categories.map((c) => (
-                  <tr key={c.key}>
-                    <th className="sticky left-0 whitespace-nowrap bg-white px-4 py-3 text-left font-medium text-slate-900">
-                      {c.name}
-                    </th>
-                    {months.map((m) => {
-                      const amount = byMonth.get(c.key)?.get(m);
-                      return (
-                        <td
-                          key={m}
-                          className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-slate-600"
-                        >
-                          {amount ? formatYen(amount) : "—"}
-                        </td>
-                      );
-                    })}
-                    <td className="whitespace-nowrap px-4 py-3 text-right font-bold tabular-nums text-slate-900">
-                      {formatYen(c.amount)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="border-t border-slate-100 p-5 sm:p-6">
+            <CategoryTrend months={months} series={categories} />
           </div>
+          <details className="border-t border-slate-100">
+            <summary className="cursor-pointer px-5 py-4 text-sm font-medium text-brand-600 hover:bg-brand-50/60 sm:px-6">
+              すべての項目の金額を表で見る
+            </summary>
+            <div className="overflow-x-auto border-t border-slate-100">
+              <table className="min-w-full text-sm">
+                <thead>
+                  <tr className={theadRowClass}>
+                    <th className={`${thClass} sticky left-0 bg-white`}>項目</th>
+                    {months.map((m) => (
+                      <th key={m} className={`${thClass} text-right`}>
+                        {formatMonth(m)}
+                      </th>
+                    ))}
+                    <th className={`${thClass} text-right`}>合計</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {categories.map((c) => (
+                    <tr key={c.key}>
+                      <th className="sticky left-0 whitespace-nowrap bg-white px-4 py-3 text-left font-medium text-slate-900">
+                        {c.name}
+                      </th>
+                      {months.map((m, i) => {
+                        const amount = c.values[i];
+                        return (
+                          <td
+                            key={m}
+                            className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-slate-600"
+                          >
+                            {amount ? formatYen(amount) : "—"}
+                          </td>
+                        );
+                      })}
+                      <td className="whitespace-nowrap px-4 py-3 text-right font-bold tabular-nums text-slate-900">
+                        {formatYen(c.amount)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
         </details>
+      )}
+    </section>
+  );
+}
+
+/** ダッシュボードの「固定費の推移」。rows は期間内の固定費 */
+export function FixedCosts({
+  rows,
+  months,
+  period,
+}: {
+  rows: Parameters<typeof totalByCategory>[0];
+  months: string[];
+  period: string;
+}) {
+  return (
+    <section aria-label="固定費の推移" className={`${cardClass} mt-5 p-5 sm:p-6`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="text-base font-bold text-slate-900">固定費の推移</h2>
+        {rows.length > 0 && (
+          <Link
+            href={`/expenses?month=${period}&type=fixed`}
+            className="text-sm font-medium text-brand-600 hover:underline"
+          >
+            固定費の一覧を見る
+          </Link>
+        )}
+      </div>
+      <p className="mt-1 text-xs text-slate-500">
+        経費の入力で、種別を「固定費」にしたものだけを集計しています。
+      </p>
+      {rows.length === 0 ? (
+        <p className="py-8 text-center text-sm text-slate-500">この期間の固定費はありません。</p>
+      ) : (
+        <div className="mt-4 grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          {months.length > 1 && (
+            <CategoryTrend
+              months={months}
+              series={trendByDescription(rows, months)}
+              restUnit="種類"
+              totalName="固定費の合計"
+            />
+          )}
+          <div>
+            <h3 className="mb-1 text-sm font-bold text-slate-900">期間の合計</h3>
+            <DescriptionList rows={totalByDescription(rows)} limit={8} />
+          </div>
+        </div>
       )}
     </section>
   );
