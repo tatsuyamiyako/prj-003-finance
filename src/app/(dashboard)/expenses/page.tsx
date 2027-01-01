@@ -1,14 +1,49 @@
 import Link from "next/link";
+import { ChevronLeft, ChevronRight, Pencil, Plus, Receipt } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { formatYen } from "@/lib/types";
+import { formatYen, formatMonth, monthOptions } from "@/lib/types";
+import { todayInJapan } from "@/lib/project-views";
 import { deleteExpense } from "./actions";
 import { DeleteButton } from "../delete-button";
+import { FilterForm } from "../filter-form";
+import { IconLink } from "../icon-link";
+import { CategoryIcon, categoryBarClass } from "../category-icon";
+import { Avatar, Badge, EmptyState, PageHeader, cardClass, primaryButtonClass } from "../ui";
+
+type ExpenseRow = {
+  id: string;
+  incurred_on: string;
+  description: string;
+  amount: number;
+  is_fixed: boolean;
+  project: { code: string; name: string | null } | null;
+  category: { name: string } | null;
+  paid_by: { name: string } | null;
+};
 
 function nextMonth(month: string): string {
   const [y, m] = month.split("-").map(Number);
-  return m === 12
-    ? `${y + 1}-01-01`
-    : `${y}-${String(m + 1).padStart(2, "0")}-01`;
+  return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
+}
+
+const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
+
+function formatDay(date: string) {
+  const [, m, d] = date.split("-").map(Number);
+  return `${m}月${d}日（${WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]}）`;
+}
+
+function sum(rows: ExpenseRow[]) {
+  return rows.reduce((s, e) => s + Number(e.amount), 0);
+}
+
+function groupBy(rows: ExpenseRow[], keyOf: (row: ExpenseRow) => string) {
+  const groups = new Map<string, ExpenseRow[]>();
+  for (const row of rows) {
+    const key = keyOf(row);
+    groups.set(key, [...(groups.get(key) ?? []), row]);
+  }
+  return groups;
 }
 
 export default async function ExpensesPage({
@@ -16,153 +51,239 @@ export default async function ExpensesPage({
 }: {
   searchParams: Promise<{ month?: string; type?: string }>;
 }) {
-  const { month, type } = await searchParams;
-  const supabase = await createClient();
+  const params = await searchParams;
+  const { type } = params;
+  const thisMonth = todayInJapan().slice(0, 7);
+  // 指定がなければ今月を開く。"all" は全期間
+  const month = params.month || thisMonth;
+  const isAll = month === "all";
 
+  const supabase = await createClient();
   let query = supabase
     .from("expenses")
     .select(
-      "*, project:projects(code, client_name), category:expense_categories(name), paid_by:members(name)",
+      "*, project:projects(code, name), category:expense_categories(name), paid_by:members(name)",
     )
     .order("incurred_on", { ascending: false });
-
-  if (month) {
-    query = query
-      .gte("incurred_on", `${month}-01`)
-      .lt("incurred_on", nextMonth(month));
+  if (!isAll) {
+    query = query.gte("incurred_on", `${month}-01`).lt("incurred_on", nextMonth(month));
   }
-
   if (type === "fixed") {
     query = query.eq("is_fixed", true);
   } else if (type === "variable") {
     query = query.eq("is_fixed", false);
   }
 
-  const { data: expenses } = await query;
-  const hasFilter = !!(month || type);
+  const [{ data }, { data: monthRows }] = await Promise.all([
+    query,
+    supabase.from("monthly_summary").select("month").gt("cost", 0),
+  ]);
+  const expenses = (data ?? []) as ExpenseRow[];
+  const total = sum(expenses);
+  const fixedTotal = sum(expenses.filter((e) => e.is_fixed));
+
+  const months = monthOptions([
+    ...(monthRows ?? []).map((m) => m.month as string),
+    `${thisMonth}-01`,
+    ...(isAll ? [] : [`${month}-01`]),
+  ]);
+  const index = months.findIndex((m) => m.value === month);
+  const older = isAll ? undefined : months[index + 1]?.value;
+  const newer = isAll ? undefined : months[index - 1]?.value;
+
+  const categories = [...groupBy(expenses, (e) => e.category?.name ?? "未分類")]
+    .map(([name, rows]) => ({ name, amount: sum(rows) }))
+    .sort((a, b) => b.amount - a.amount);
+  // 1か月なら日ごと、全期間なら月ごとにまとめる
+  const groups = [...groupBy(expenses, (e) => (isAll ? e.incurred_on.slice(0, 7) : e.incurred_on))];
+
+  function urlFor(target: string) {
+    return `/expenses?month=${target}${type ? `&type=${type}` : ""}`;
+  }
 
   return (
     <div>
-      <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-slate-900">経費一覧</h1>
-        <Link
-          href="/expenses/new"
-          className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800"
-        >
-          経費を追加
-        </Link>
-      </div>
-
-      <form className="mt-4 flex flex-wrap items-end gap-3">
-        <div>
-          <label className="block text-xs font-medium text-slate-500">月で絞り込み</label>
-          <input
-            type="month"
-            name="month"
-            defaultValue={month ?? ""}
-            className="mt-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-900 outline-none focus:border-slate-900"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-slate-500">種別</label>
-          <select
-            name="type"
-            defaultValue={type ?? ""}
-            className="mt-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-900 outline-none focus:border-slate-900"
-          >
-            <option value="">すべて</option>
-            <option value="fixed">固定費</option>
-            <option value="variable">変動費</option>
-          </select>
-        </div>
-        <button
-          type="submit"
-          className="rounded-md bg-slate-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-600"
-        >
-          絞り込む
-        </button>
-        {hasFilter && (
-          <Link
-            href="/expenses"
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
-          >
-            クリア
+      <PageHeader
+        title="経費"
+        action={
+          <Link href="/expenses/new" className={primaryButtonClass}>
+            <Plus size={16} />
+            経費を追加
           </Link>
-        )}
-      </form>
+        }
+      />
 
-      <div className="mt-4 overflow-x-auto">
-        <table className="min-w-full text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 text-left text-xs font-medium text-slate-500">
-              <th className="px-3 py-2">種別</th>
-              <th className="px-3 py-2">日付</th>
-              <th className="px-3 py-2">案件</th>
-              <th className="px-3 py-2">カテゴリ</th>
-              <th className="px-3 py-2">内容</th>
-              <th className="px-3 py-2 text-right">金額</th>
-              <th className="px-3 py-2">立替者</th>
-              <th className="px-3 py-2 w-0">操作</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {(expenses ?? []).map((e: Record<string, unknown>) => (
-              <tr key={e.id as string} className="hover:bg-slate-50">
-                <td className="px-3 py-2">
-                  {(e.is_fixed as boolean) ? (
-                    <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700">固定</span>
-                  ) : (
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">変動</span>
-                  )}
-                </td>
-                <td className="whitespace-nowrap px-3 py-2 text-slate-700">
-                  {e.incurred_on as string}
-                </td>
-                <td className="px-3 py-2 text-slate-700">
-                  {e.project
-                    ? `${(e.project as Record<string, string>).code}`
-                    : "全社共通"}
-                </td>
-                <td className="px-3 py-2 text-slate-500">
-                  {(e.category as Record<string, string> | null)?.name ?? "—"}
-                </td>
-                <td className="px-3 py-2 text-slate-700">
-                  {e.description as string}
-                </td>
-                <td className="whitespace-nowrap px-3 py-2 text-right text-slate-700">
-                  {formatYen(e.amount as number)}
-                </td>
-                <td className="px-3 py-2 text-slate-500">
-                  {(e.paid_by as Record<string, string> | null)?.name ?? "—"}
-                </td>
-                <td className="whitespace-nowrap px-3 py-2">
-                  <Link
-                    href={`/expenses/${e.id}`}
-                    className="text-slate-500 hover:text-slate-900"
-                  >
-                    編集
-                  </Link>
-                  <DeleteButton
-                    action={deleteExpense}
-                    id={e.id as string}
-                    confirmMessage={`「${e.description as string}」を本当に削除しますか？`}
+      <section
+        aria-label="経費の合計"
+        className={`${cardClass} mt-5 grid overflow-hidden lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]`}
+      >
+        <div className="bg-brand-600 p-5 text-white sm:p-6">
+          <div className="flex items-center justify-between">
+            <MonthArrow href={older && urlFor(older)} label="前の月" icon={ChevronLeft} />
+            <p className="font-bold">{isAll ? "全期間" : formatMonth(month)}</p>
+            <MonthArrow href={newer && urlFor(newer)} label="次の月" icon={ChevronRight} />
+          </div>
+          <p className="mt-5 text-center text-4xl font-bold tabular-nums">{formatYen(total)}</p>
+          <p className="mt-1 text-center text-sm text-brand-100">{expenses.length}件</p>
+          {!type && (
+            <dl className="mt-5 grid grid-cols-2 gap-3 text-center">
+              {[
+                ["固定費", fixedTotal],
+                ["変動費", total - fixedTotal],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-xl bg-white/10 py-2.5">
+                  <dt className="text-xs text-brand-100">{label}</dt>
+                  <dd className="font-bold tabular-nums">{formatYen(value as number)}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </div>
+        <div className="p-5 sm:p-6">
+          <h2 className="text-base font-bold text-slate-900">カテゴリ別</h2>
+          {categories.length === 0 && (
+            <p className="mt-4 text-sm text-slate-500">この期間の経費はありません。</p>
+          )}
+          <ul className="mt-3 space-y-3">
+            {categories.map((c) => (
+              <li key={c.name} className="flex items-center gap-3">
+                <CategoryIcon name={c.name} small />
+                <span className="w-20 shrink-0 text-sm text-slate-700">{c.name}</span>
+                <span aria-hidden className="h-2.5 min-w-0 flex-1 rounded-full bg-slate-100">
+                  <span
+                    className={`block h-full rounded-full ${categoryBarClass(c.name)}`}
+                    style={{ width: `${total > 0 ? (c.amount / total) * 100 : 0}%` }}
                   />
-                </td>
-              </tr>
+                </span>
+                <span className="w-24 shrink-0 text-right text-sm font-bold tabular-nums text-slate-900">
+                  {formatYen(c.amount)}
+                </span>
+              </li>
             ))}
-            {(expenses ?? []).length === 0 && (
-              <tr>
-                <td
-                  colSpan={8}
-                  className="px-3 py-8 text-center text-slate-400"
-                >
-                  経費がまだ登録されていません。
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+          </ul>
+        </div>
+      </section>
+
+      <div className={`${cardClass} mt-5 p-4 sm:p-5`}>
+        <FilterForm
+          action="/expenses"
+          clearHref={params.month || type ? "/expenses" : undefined}
+          filters={[
+            {
+              name: "month",
+              label: "月",
+              value: month,
+              active: !!params.month && !isAll,
+              options: [{ value: "all", label: "全期間" }, ...months],
+            },
+            {
+              name: "type",
+              label: "種別",
+              value: type ?? "",
+              active: !!type,
+              options: [
+                { value: "", label: "すべて" },
+                { value: "fixed", label: "固定費" },
+                { value: "variable", label: "変動費" },
+              ],
+            },
+          ]}
+        />
       </div>
+
+      {expenses.length === 0 && (
+        <EmptyState icon={Receipt}>
+          {isAll ? "経費がまだ登録されていません。" : "この月の経費はありません。"}{" "}
+          {!isAll && (
+            <Link href={urlFor("all")} className="font-medium text-brand-600 hover:underline">
+              全期間を見る
+            </Link>
+          )}
+        </EmptyState>
+      )}
+
+      {groups.map(([key, rows]) => (
+        <section key={key} className="mt-5">
+          <h2 className="flex items-baseline justify-between px-1 text-sm font-bold text-slate-700">
+            {isAll ? formatMonth(key) : formatDay(key)}
+            <span className="font-medium tabular-nums text-slate-500">{formatYen(sum(rows))}</span>
+          </h2>
+          <ul className={`${cardClass} mt-2 divide-y divide-slate-100`}>
+            {rows.map((e) => (
+              <li
+                key={e.id}
+                className="flex items-center gap-3 px-4 py-3 first:rounded-t-2xl last:rounded-b-2xl hover:bg-brand-50/60"
+              >
+                <CategoryIcon name={e.category?.name} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <Link
+                      href={`/expenses/${e.id}`}
+                      className="text-sm font-bold text-slate-900 hover:text-brand-600"
+                    >
+                      {e.description}
+                    </Link>
+                    {e.is_fixed && <Badge tone="blue">固定費</Badge>}
+                  </div>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {isAll && `${formatDay(e.incurred_on)} ・ `}
+                    {e.category?.name ?? "未分類"} ・ {projectLabel(e)}
+                  </p>
+                </div>
+                {e.paid_by && (
+                  <span className="hidden items-center gap-2 text-xs text-slate-600 sm:flex sm:w-28">
+                    <Avatar name={e.paid_by.name} round />
+                    {e.paid_by.name}
+                  </span>
+                )}
+                <div className="flex flex-col items-end sm:flex-row sm:items-center sm:gap-2">
+                  <span className="text-right text-base font-bold tabular-nums text-slate-900 sm:w-28">
+                    {formatYen(e.amount)}
+                  </span>
+                  <span className="text-xs text-slate-500 sm:hidden">{e.paid_by?.name}</span>
+                  <span className="flex">
+                    <IconLink href={`/expenses/${e.id}`} label="編集" icon={Pencil} />
+                    <DeleteButton
+                      action={deleteExpense}
+                      id={e.id}
+                      confirmMessage={`「${e.description}」を本当に削除しますか？`}
+                    />
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   );
+}
+
+function MonthArrow({
+  href,
+  label,
+  icon: Icon,
+}: {
+  href?: string;
+  label: string;
+  icon: typeof ChevronLeft;
+}) {
+  const className = "flex h-10 w-10 items-center justify-center rounded-full";
+  if (!href) {
+    return (
+      <span className={`${className} text-white/30`}>
+        <Icon size={20} />
+      </span>
+    );
+  }
+  return (
+    <Link href={href} aria-label={label} className={`${className} bg-white/15 hover:bg-white/25`}>
+      <Icon size={20} />
+    </Link>
+  );
+}
+
+function projectLabel(e: ExpenseRow) {
+  if (!e.project) return "全社共通";
+  return e.project.name ? `${e.project.code} ${e.project.name}` : e.project.code;
 }

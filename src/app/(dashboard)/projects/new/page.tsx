@@ -19,8 +19,8 @@ export default async function NewProjectPage() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold text-slate-900">新規案件登録</h1>
-      <div className="mt-4">
+      <h1 className="text-2xl font-bold text-slate-900">新規案件登録</h1>
+      <div className="mt-5">
         <ProjectForm
           businesses={(businesses ?? []) as Business[]}
           members={(members ?? []) as Member[]}

@@ -24,8 +24,8 @@ export default async function NewExpensePage() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold text-slate-900">経費を追加</h1>
-      <div className="mt-4">
+      <h1 className="text-2xl font-bold text-slate-900">経費を追加</h1>
+      <div className="mt-5">
         <ExpenseForm
           projects={(projects ?? []) as Pick<Project, "id" | "code" | "client_name" | "name">[]}
           categories={(categories ?? []) as ExpenseCategory[]}

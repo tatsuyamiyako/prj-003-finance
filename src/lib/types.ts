@@ -1,9 +1,9 @@
 export const PROJECT_STATUSES = [
-  { value: "lost", label: "0. 失注" },
-  { value: "won", label: "2. 受注" },
-  { value: "in_progress", label: "3. 進行中" },
-  { value: "delivered", label: "4. 納品完了" },
-  { value: "paid", label: "5. 入金済み" },
+  { value: "lost", label: "失注" },
+  { value: "won", label: "受注" },
+  { value: "in_progress", label: "進行中" },
+  { value: "delivered", label: "納品完了" },
+  { value: "paid", label: "入金済み" },
 ] as const;
 
 export const INVOICE_STATUSES = [
@@ -12,8 +12,8 @@ export const INVOICE_STATUSES = [
 ] as const;
 
 export const PAYMENT_STATUSES = [
-  { value: "unpaid", label: "未" },
-  { value: "paid", label: "済" },
+  { value: "unpaid", label: "未着金" },
+  { value: "paid", label: "着金済" },
 ] as const;
 
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number]["value"];
@@ -94,26 +94,34 @@ export function statusLabel(value: ProjectStatus) {
   return PROJECT_STATUSES.find((s) => s.value === value)?.label ?? value;
 }
 
-export function statusBadgeClass(value: ProjectStatus) {
-  switch (value) {
-    case "lost":
-      return "bg-slate-100 text-slate-500";
-    case "won":
-      return "bg-blue-50 text-blue-700";
-    case "in_progress":
-      return "bg-amber-50 text-amber-700";
-    case "delivered":
-      return "bg-violet-50 text-violet-700";
-    case "paid":
-      return "bg-emerald-50 text-emerald-700";
-    default:
-      return "bg-slate-100 text-slate-600";
-  }
-}
+/** ステータスの色。dot は印や帯、soft は薄い背景と文字の組み合わせ */
+export const STATUS_COLORS: Record<ProjectStatus, { dot: string; soft: string }> = {
+  won: { dot: "bg-sky-500", soft: "bg-sky-100 text-sky-800" },
+  in_progress: { dot: "bg-amber-500", soft: "bg-amber-100 text-amber-900" },
+  delivered: { dot: "bg-violet-500", soft: "bg-violet-100 text-violet-800" },
+  paid: { dot: "bg-emerald-500", soft: "bg-emerald-100 text-emerald-800" },
+  lost: { dot: "bg-slate-400", soft: "bg-slate-200 text-slate-700" },
+};
 
 export function formatYen(value: number | null | undefined) {
   if (value === null || value === undefined) return "—";
-  return `¥${Math.round(value).toLocaleString("ja-JP")}`;
+  const yen = Math.round(value);
+  return `${yen < 0 ? "-" : ""}¥${Math.abs(yen).toLocaleString("ja-JP")}`;
+}
+
+/** "2026-12-01" → "2026年12月" */
+export function formatMonth(value: string | null | undefined) {
+  if (!value) return "—";
+  const [y, m] = value.split("-");
+  return `${y}年${Number(m)}月`;
+}
+
+/** 日付の並びから、重複を除いた月の選択肢（新しい順）を作る */
+export function monthOptions(dates: (string | null)[]) {
+  return [...new Set(dates.filter((d) => d !== null).map((d) => d.slice(0, 7)))]
+    .sort()
+    .reverse()
+    .map((m) => ({ value: m, label: formatMonth(m) }));
 }
 
 export function formatPercent(value: number | null | undefined) {
