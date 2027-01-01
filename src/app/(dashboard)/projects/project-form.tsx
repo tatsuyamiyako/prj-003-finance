@@ -2,7 +2,7 @@
 
 import { useState, type ComponentProps } from "react";
 import type { Business, Member, Project } from "@/lib/types";
-import { PROJECT_STATUSES, INVOICE_STATUSES, PAYMENT_STATUSES, STATUS_COLORS } from "@/lib/types";
+import { NEW_BUSINESS, PROJECT_STATUSES, INVOICE_STATUSES, PAYMENT_STATUSES, STATUS_COLORS } from "@/lib/types";
 import { Coins, FileText, Flag, Users } from "lucide-react";
 import type { ActionState } from "./actions";
 import { FormActions, SafeForm } from "../safe-form";
@@ -26,6 +26,7 @@ const STATUS_OPTIONS = [...PROJECT_STATUSES.slice(1), PROJECT_STATUSES[0]].map((
 export function ProjectForm({ businesses, members, project, nextCodeNumber, action }: Props) {
   const [exclTax, setExclTax] = useState(project?.revenue_excl_tax ?? 0);
   const [inclTax, setInclTax] = useState(project?.revenue_incl_tax ?? 0);
+  const [businessId, setBusinessId] = useState(project?.business_id ?? "");
   return (
     <SafeForm action={action} className="max-w-3xl space-y-5">
       {project && <input type="hidden" name="id" value={project.id} />}
@@ -67,20 +68,39 @@ export function ProjectForm({ businesses, members, project, nextCodeNumber, acti
               className={inputClass}
             />
           </FormField>
-          <FormField label="事業">
-            <select
-              name="business_id"
-              defaultValue={project?.business_id ?? ""}
-              className={inputClass}
-            >
-              <option value="">選択なし</option>
-              {businesses.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          </FormField>
+          <div className="space-y-3">
+            <FormField label="事業">
+              <select
+                name="business_id"
+                value={businessId}
+                onChange={(e) => setBusinessId(e.target.value)}
+                className={inputClass}
+              >
+                <option value="">選択なし</option>
+                {businesses.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+                <option value={NEW_BUSINESS}>＋ 新しい事業を追加</option>
+              </select>
+            </FormField>
+            {businessId === NEW_BUSINESS && (
+              <FormField
+                label="新しい事業の名前"
+                required
+                hint="案件を保存すると追加され、次から選べるようになります"
+              >
+                <input
+                  type="text"
+                  name="new_business_name"
+                  required
+                  autoFocus
+                  className={inputClass}
+                />
+              </FormField>
+            )}
+          </div>
         </div>
         <FormField label="案件概要">
           <textarea
