@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, type ComponentProps } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { Business, Member, Project } from "@/lib/types";
-import { NEW_BUSINESS, PROJECT_STATUSES, INVOICE_STATUSES, PAYMENT_STATUSES, STATUS_COLORS } from "@/lib/types";
+import { PROJECT_STATUSES, INVOICE_STATUSES, PAYMENT_STATUSES, STATUS_COLORS } from "@/lib/types";
 import { Coins, FileText, Flag, Users } from "lucide-react";
 import type { ActionState } from "./actions";
 import { FormActions, SafeForm } from "../safe-form";
@@ -27,6 +29,15 @@ export function ProjectForm({ businesses, members, project, nextCodeNumber, acti
   const [exclTax, setExclTax] = useState(project?.revenue_excl_tax ?? 0);
   const [inclTax, setInclTax] = useState(project?.revenue_incl_tax ?? 0);
   const [businessId, setBusinessId] = useState(project?.business_id ?? "");
+
+  // 別のタブで事業種別を追加して戻ってきたら、書きかけの内容を残したまま選択肢だけ新しくする
+  const router = useRouter();
+  useEffect(() => {
+    const refresh = () => router.refresh();
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [router]);
+
   return (
     <SafeForm action={action} className="max-w-3xl space-y-5">
       {project && <input type="hidden" name="id" value={project.id} />}
@@ -68,8 +79,8 @@ export function ProjectForm({ businesses, members, project, nextCodeNumber, acti
               className={inputClass}
             />
           </FormField>
-          <div className="space-y-3">
-            <FormField label="事業">
+          <div>
+            <FormField label="事業種別">
               <select
                 name="business_id"
                 value={businessId}
@@ -82,24 +93,15 @@ export function ProjectForm({ businesses, members, project, nextCodeNumber, acti
                     {b.name}
                   </option>
                 ))}
-                <option value={NEW_BUSINESS}>＋ 新しい事業を追加</option>
               </select>
             </FormField>
-            {businessId === NEW_BUSINESS && (
-              <FormField
-                label="新しい事業の名前"
-                required
-                hint="案件を保存すると追加され、次から選べるようになります"
-              >
-                <input
-                  type="text"
-                  name="new_business_name"
-                  required
-                  autoFocus
-                  className={inputClass}
-                />
-              </FormField>
-            )}
+            <Link
+              href="/businesses"
+              target="_blank"
+              className="mt-1 inline-block text-xs text-brand-600 hover:underline"
+            >
+              事業種別を追加・変更する（別のタブで開きます）
+            </Link>
           </div>
         </div>
         <FormField label="案件概要">
