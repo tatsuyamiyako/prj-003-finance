@@ -62,26 +62,40 @@ export function totalByCategory(rows: Row[]): Breakdown[] {
   return totalBy(rows, (row) => ({ key: categoryOf(row).id, name: categoryOf(row).name }));
 }
 
-/** 内容ごとの合計（多い順）。「Dropbox」と「DropBox 5月分」のような書き方の違いはまとめる */
-export function totalByDescription(rows: Row[]): Breakdown[] {
-  return totalBy(rows, (row) => {
-    const name = row.description.trim();
-    const key = name
-      .normalize("NFKC")
-      .toLowerCase()
-      .replace(/\(?(\d+[~〜-])?\d+月分\)?|\s/g, "");
-    return { key: key || name, name };
-  });
+function descriptionKey(row: Row) {
+  const name = row.description.trim();
+  const key = name
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/\(?(\d+[~〜-])?\d+月分\)?|\s/g, "");
+  return key || name;
 }
 
-/** 項目ごと・月ごとの合計。項目の ID → 月（YYYY-MM）→ 金額 */
-export function totalByCategoryAndMonth(rows: Row[]) {
-  const result = new Map<string, Map<string, number>>();
+/** 内容ごとの合計（多い順）。「Dropbox」と「DropBox 5月分」のような書き方の違いはまとめる */
+export function totalByDescription(rows: Row[]): Breakdown[] {
+  return totalBy(rows, (row) => ({ key: descriptionKey(row), name: row.description.trim() }));
+}
+
+function valuesByMonth(rows: Row[], months: string[], keyOf: (row: Row) => string) {
+  const result = new Map<string, number[]>();
   for (const row of rows) {
-    const months = result.get(categoryOf(row).id) ?? new Map<string, number>();
-    const month = row.incurred_on.slice(0, 7);
-    months.set(month, (months.get(month) ?? 0) + Number(row.amount));
-    result.set(categoryOf(row).id, months);
+    const key = keyOf(row);
+    const values = result.get(key) ?? months.map(() => 0);
+    const i = months.indexOf(row.incurred_on.slice(0, 7));
+    if (i >= 0) values[i] += Number(row.amount);
+    result.set(key, values);
   }
   return result;
+}
+
+/** 項目ごとの月の推移（合計の多い順）。values は months と同じ並び */
+export function trendByCategory(rows: Row[], months: string[]) {
+  const values = valuesByMonth(rows, months, (row) => categoryOf(row).id);
+  return totalByCategory(rows).map((c) => ({ ...c, values: values.get(c.key)! }));
+}
+
+/** 内容ごとの月の推移（合計の多い順） */
+export function trendByDescription(rows: Row[], months: string[]) {
+  const values = valuesByMonth(rows, months, descriptionKey);
+  return totalByDescription(rows).map((d) => ({ ...d, values: values.get(d.key)! }));
 }

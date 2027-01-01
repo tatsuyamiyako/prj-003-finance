@@ -11,7 +11,7 @@ import {
 import { PROJECT_VIEWS, todayInJapan } from "@/lib/project-views";
 import { summarizeBusinesses, summarizeClients } from "@/lib/analysis";
 import { BusinessMix, ClientMix, MarginBar, ProjectMargins } from "./analysis";
-import { ExpenseMix } from "./expense-breakdown";
+import { ExpenseMix, FixedCosts } from "./expense-breakdown";
 import { FilterForm } from "./filter-form";
 import { MonthlyChart, type MonthlyPoint } from "./monthly-chart";
 import {
@@ -77,7 +77,7 @@ export default async function DashboardPage({
       supabase
         .from("expenses")
         .select(
-          "amount, description, incurred_on, project_id, category:expense_categories(id, name)",
+          "amount, description, incurred_on, is_fixed, project_id, category:expense_categories(id, name)",
         )
         .eq("is_billable", false)
         .gte("incurred_on", `${chartFrom}-01`)
@@ -105,6 +105,7 @@ export default async function DashboardPage({
     amount: number;
     description: string;
     incurred_on: string;
+    is_fixed: boolean;
     project_id: string | null;
     category: { id: string; name: string } | null;
   }[];
@@ -127,6 +128,9 @@ export default async function DashboardPage({
     const row = monthly.find((r) => r.month.startsWith(m));
     points.push({ month: `${m}-01`, revenue: Number(row?.revenue ?? 0), cost: Number(row?.cost ?? 0) });
   }
+
+  const shownMonths = points.map((p) => p.month.slice(0, 7));
+  const period = chartFrom === chartTo ? chartTo : `${chartFrom}..${chartTo}`;
 
   const hasFilter = !!(from || to);
 
@@ -229,10 +233,11 @@ export default async function DashboardPage({
         </section>
       </div>
 
-      <ExpenseMix
-        rows={expenses}
-        months={points.map((p) => p.month.slice(0, 7))}
-        period={chartFrom === chartTo ? chartTo : `${chartFrom}..${chartTo}`}
+      <ExpenseMix rows={expenses} months={shownMonths} period={period} />
+      <FixedCosts
+        rows={expenses.filter((e) => e.is_fixed)}
+        months={shownMonths}
+        period={period}
       />
 
       <ProjectMargins

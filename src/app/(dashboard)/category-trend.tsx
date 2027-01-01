@@ -9,30 +9,50 @@ export type TrendSeries = { key: string; name: string; values: number[] };
 // 隣り合う色が、色の見え方によらず区別できる並び。先頭から順に使う
 const COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac"];
 const REST_COLOR = "#64748b";
+const TOTAL_COLOR = "#14245c";
 const HEIGHT = 240;
 
-/** 金額の多い項目だけを線にし、残りは「ほかの項目」にまとめる（線が多いと読み取れないため） */
-function toLines(series: TrendSeries[]) {
+function sumValues(series: TrendSeries[]) {
+  return series[0].values.map((_, i) => series.reduce((sum, s) => sum + s.values[i], 0));
+}
+
+/** 金額の多いものだけを線にし、残りは「ほか」にまとめる（線が多いと読み取れないため） */
+function toLines(series: TrendSeries[], restUnit: string, totalName?: string) {
   const top = series.length > COLORS.length + 1 ? series.slice(0, COLORS.length) : series;
   const rest = series.slice(top.length);
   const lines = top.map((s, i) => ({ ...s, color: COLORS[i] ?? REST_COLOR }));
   if (rest.length > 0) {
     lines.push({
       key: "rest",
-      name: `ほか${rest.length}項目`,
-      values: rest[0].values.map((_, i) => rest.reduce((sum, s) => sum + s.values[i], 0)),
+      name: `ほか${rest.length}${restUnit}`,
+      values: sumValues(rest),
       color: REST_COLOR,
     });
+  }
+  if (totalName && series.length > 1) {
+    lines.unshift({ key: "total", name: totalName, values: sumValues(series), color: TOTAL_COLOR });
   }
   return lines;
 }
 
-/** 項目ごとの月の推移。series は金額の多い順、values は months と同じ並び */
-export function CategoryTrend({ months, series }: { months: string[]; series: TrendSeries[] }) {
+/** 月の推移の折れ線グラフ。series は1つ以上で金額の多い順、values は months と同じ並び */
+export function CategoryTrend({
+  months,
+  series,
+  restUnit = "項目",
+  totalName,
+}: {
+  months: string[];
+  series: TrendSeries[];
+  /** 「ほか3項目」の数え方 */
+  restUnit?: string;
+  /** 渡すと、全部を足した線も加える */
+  totalName?: string;
+}) {
   const [hidden, setHidden] = useState<string[]>([]);
   const [active, setActive] = useState<number | null>(null);
 
-  const lines = toLines(series);
+  const lines = toLines(series, restUnit, totalName);
   const visible = lines.filter((l) => !hidden.includes(l.key));
   const max = Math.max(0, ...visible.flatMap((l) => l.values));
   const step = axisStep(max);
@@ -72,7 +92,7 @@ export function CategoryTrend({ months, series }: { months: string[]; series: Tr
           );
         })}
       </div>
-      <p className="mt-2 text-xs text-slate-500">項目を押すと、その線を隠したり戻したりできます。</p>
+      <p className="mt-2 text-xs text-slate-500">名前を押すと、その線を隠したり戻したりできます。</p>
 
       <div
         className="relative mt-5 pl-12"
@@ -107,7 +127,7 @@ export function CategoryTrend({ months, series }: { months: string[]; series: Tr
             viewBox={`0 0 100 ${HEIGHT}`}
             preserveAspectRatio="none"
           >
-            {/* 金額の多い項目の線が上に重なるよう、少ない方から描く */}
+            {/* 先頭の線が上に重なるよう、少ない方から描く */}
             {visible.toReversed().map((l) => (
               <polyline
                 key={l.key}
@@ -159,7 +179,7 @@ export function CategoryTrend({ months, series }: { months: string[]; series: Tr
 
           {active !== null && visible.length > 0 && (
             <div
-              className="pointer-events-none absolute top-0 z-10 w-48 rounded-lg bg-slate-900 p-3 text-xs text-white shadow-lg"
+              className="pointer-events-none absolute top-0 z-10 w-48 rounded-lg bg-white p-3 text-xs text-slate-900 shadow-lg ring-1 ring-slate-900/10"
               style={
                 active < months.length / 2
                   ? { left: `calc(${xOf(active)}% + 12px)` }
@@ -176,7 +196,7 @@ export function CategoryTrend({ months, series }: { months: string[]; series: Tr
                       className="h-0.5 w-3 shrink-0 rounded-full"
                       style={{ backgroundColor: l.color }}
                     />
-                    <span className="flex-1 text-slate-300">{l.name}</span>
+                    <span className="flex-1 text-slate-600">{l.name}</span>
                     {formatYen(l.values[active])}
                   </p>
                 ))}
