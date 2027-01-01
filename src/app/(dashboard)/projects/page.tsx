@@ -66,7 +66,8 @@ export default async function ProjectsPage({
   searchParams: Promise<Params>;
 }) {
   const params = await searchParams;
-  const { q, status, client, invoice, revenue_month, payment_month, sort } = params;
+  const { q, status, client, invoice, revenue_month, payment_month } = params;
+  const sort = params.sort || "status_active";
   const view = PROJECT_VIEWS.find((v) => v.value === params.view) ?? PROJECT_VIEWS[0];
   const today = todayInJapan();
   const isBoard = params.layout === "board";
@@ -213,12 +214,12 @@ export default async function ProjectsPage({
             {
               name: "sort",
               label: "並び順",
-              value: sort ?? "",
+              value: sort,
               options: [
-                { value: "", label: "登録が新しい順" },
+                { value: "status_active", label: "進行中が先" },
+                { value: "newest", label: "登録が新しい順" },
                 { value: "code_desc", label: "コードが大きい順" },
                 { value: "code_asc", label: "コードが小さい順" },
-                { value: "status_active", label: "進行中が先" },
               ],
             },
           ]}
