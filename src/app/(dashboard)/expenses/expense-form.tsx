@@ -21,6 +21,7 @@ type Props = {
 
 export function ExpenseForm({ projects, categories, members, expense, action }: Props) {
   const [recurring, setRecurring] = useState(false);
+  const [projectId, setProjectId] = useState(expense ? (expense.project_id ?? "__common__") : "");
   const isEdit = !!expense;
   const today = todayInJapan();
   // 離脱したメンバーも、登録済みの立替者なら残す（選択肢にないと保存時に消えるため）
@@ -107,7 +108,8 @@ export function ExpenseForm({ projects, categories, members, expense, action }: 
           <select
             name="project_id"
             required
-            defaultValue={expense ? (expense.project_id ?? "__common__") : ""}
+            value={projectId}
+            onChange={(e) => setProjectId(e.target.value)}
             className={inputClass}
           >
             <option value="" disabled>
@@ -122,6 +124,23 @@ export function ExpenseForm({ projects, categories, members, expense, action }: 
             ))}
           </select>
         </FormField>
+        {projectId && projectId !== "__common__" && (
+          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-300 px-3 py-3 has-checked:border-brand-600 has-checked:bg-brand-50">
+            <input
+              type="checkbox"
+              name="is_billable"
+              value="true"
+              defaultChecked={expense?.is_billable ?? false}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-brand-600"
+            />
+            <span className="text-sm">
+              <span className="block font-medium text-slate-900">お客さんに実費で請求する</span>
+              <span className="mt-0.5 block text-xs text-slate-500">
+                この案件の請求書を開くと、品目に「内容」と金額が自動で入ります。利益の計算では経費に数えません
+              </span>
+            </span>
+          </label>
+        )}
         <ChoiceField
           label="カテゴリ"
           name="category_id"

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import type { Project } from "@/lib/types";
+import type { Expense, Project } from "@/lib/types";
 
 function formatYen(value: number) {
   return `¥${Math.round(value).toLocaleString("ja-JP")}`;
@@ -32,9 +32,13 @@ type LineItem = {
   isTaxIncluded: boolean;
 };
 
-type Props = { project: Project };
+type Props = {
+  project: Project;
+  /** 実費請求の印がついた、この案件の経費 */
+  billableExpenses: Pick<Expense, "description" | "amount">[];
+};
 
-export function InvoiceEditor({ project }: Props) {
+export function InvoiceEditor({ project, billableExpenses }: Props) {
   const today = toDateStr(new Date());
 
   const [clientName, setClientName] = useState(project.client_name);
@@ -48,6 +52,13 @@ export function InvoiceEditor({ project }: Props) {
       taxRate: 10,
       isTaxIncluded: false,
     },
+    ...billableExpenses.map((e) => ({
+      name: `${e.description}（実費）`,
+      quantity: 1,
+      unitPrice: e.amount,
+      taxRate: 0,
+      isTaxIncluded: false,
+    })),
   ]);
 
   function handleIssueDateChange(value: string) {
@@ -127,6 +138,11 @@ export function InvoiceEditor({ project }: Props) {
 
           <div className="mt-4">
             <p className={labelCls}>品目</p>
+            {billableExpenses.length > 0 && (
+              <p className="mt-1 text-xs text-slate-600">
+                経費入力で「実費で請求する」にした{billableExpenses.length}件を自動で入れました。ここでの変更は経費の登録には影響しません。
+              </p>
+            )}
             <div className="mt-1 space-y-2">
               {items.map((item, i) => (
                 <div key={i} className="flex items-end gap-2 rounded-md border border-slate-200 bg-slate-50 p-2">

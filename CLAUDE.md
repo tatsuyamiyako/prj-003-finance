@@ -35,10 +35,10 @@ BRÜSCAPE 社内専用の財務・案件管理アプリ。社外公開しない�
 |---|---|
 | `/` | ダッシュボード（売上と経費の推移・今やること・案件の利益率・顧客と事業の内訳） |
 | `/projects` | 案件管理（コード・売上・入金月・請求書・分配）。事業は案件の入力画面から追加できる |
-| `/expenses` | 経費入力（固定費／変動費、立替者・案件紐付け） |
+| `/expenses` | 経費入力（固定費／変動費、立替者・案件紐付け、実費請求の印） |
 | `/settlements` | 立替精算 |
 | `/revenue-split` | 個人別売上 |
-| `/invoice/[id]` | 請求書 PDF 出力（印刷レイアウト） |
+| `/invoice/[id]` | 請求書 PDF 出力（印刷レイアウト）。`expenses.is_billable` の経費を税率0%の品目として自動で入れる |
 
 ダッシュボードの集計の決まりは `src/lib/analysis.ts` にある。
 
@@ -52,6 +52,8 @@ BRÜSCAPE 社内専用の財務・案件管理アプリ。社外公開しない�
 `businesses` / `expense_categories` / `members` / `projects` / `expenses` / `settlements`
 
 ビュー: `project_profits` / `monthly_summary` / `advance_balances`
+
+実費請求の経費（`expenses.is_billable`）は、`project_profits` と `monthly_summary` の `cost` に含めない（売上に実費を含めない前提）。`advance_balances`（立替精算）には含める。
 
 **メンバーがチームを離れたら `src/lib/members.ts` の `LEFT_ON` に ID と離脱日を足す。** DB の `is_active` を false にしたり行を削除したりしない（過去の月の精算額・売上配分が変わるため）。
 

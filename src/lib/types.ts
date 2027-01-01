@@ -77,6 +77,8 @@ export type Expense = {
   notes: string | null;
   needs_review: boolean;
   is_fixed: boolean;
+  /** お客さんに実費で請求する（案件に紐付く経費だけ） */
+  is_billable: boolean;
 };
 
 export type ProjectProfit = {
