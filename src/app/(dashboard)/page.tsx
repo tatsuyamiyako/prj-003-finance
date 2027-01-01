@@ -11,6 +11,7 @@ import {
 import { PROJECT_VIEWS, todayInJapan } from "@/lib/project-views";
 import { summarizeBusinesses, summarizeClients } from "@/lib/analysis";
 import { BusinessMix, ClientMix, MarginBar, ProjectMargins } from "./analysis";
+import { ExpenseMix } from "./expense-breakdown";
 import { FilterForm } from "./filter-form";
 import { MonthlyChart, type MonthlyPoint } from "./monthly-chart";
 import {
@@ -58,7 +59,7 @@ export default async function DashboardPage({
   const chartTo = from ? to || from : to || thisMonth;
   const chartFrom = from || shiftMonth(chartTo, -11);
 
-  const [{ data: allProfits }, { data: allMonthly }, { data: allProjects }, { data: unlinked }] =
+  const [{ data: allProfits }, { data: allMonthly }, { data: allProjects }, { data: periodExpenses }] =
     await Promise.all([
       // 顧客の区分は全期間の取引件数で決めるため、期間で絞らずに読み込む
       supabase
@@ -75,8 +76,10 @@ export default async function DashboardPage({
         .order("client_name"),
       supabase
         .from("expenses")
-        .select("amount")
-        .is("project_id", null)
+        .select(
+          "amount, description, incurred_on, project_id, category:expense_categories(id, name)",
+        )
+        .eq("is_billable", false)
         .gte("incurred_on", `${chartFrom}-01`)
         .lt("incurred_on", nextMonth(chartTo)),
     ]);
@@ -98,7 +101,16 @@ export default async function DashboardPage({
     return !!month && month >= chartFrom && month <= chartTo;
   };
   const periodProjects = profits.filter(inPeriod);
-  const unlinkedCost = (unlinked ?? []).reduce((s, e) => s + Number(e.amount), 0);
+  const expenses = (periodExpenses ?? []) as unknown as {
+    amount: number;
+    description: string;
+    incurred_on: string;
+    project_id: string | null;
+    category: { id: string; name: string } | null;
+  }[];
+  const unlinkedCost = expenses
+    .filter((e) => e.project_id === null)
+    .reduce((s, e) => s + Number(e.amount), 0);
   const undatedCount = profits.filter(
     (p) => !p.revenue_month && (Number(p.revenue_excl_tax) > 0 || Number(p.cost) > 0),
   ).length;
@@ -216,6 +228,12 @@ export default async function DashboardPage({
           <p className="mt-3 text-xs text-slate-500">金額は税込です。</p>
         </section>
       </div>
+
+      <ExpenseMix
+        rows={expenses}
+        months={points.map((p) => p.month.slice(0, 7))}
+        period={chartFrom === chartTo ? chartTo : `${chartFrom}..${chartTo}`}
+      />
 
       <ProjectMargins
         projects={periodProjects}

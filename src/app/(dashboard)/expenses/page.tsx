@@ -7,7 +7,14 @@ import { deleteExpense } from "./actions";
 import { DeleteButton } from "../delete-button";
 import { FilterForm } from "../filter-form";
 import { IconLink } from "../icon-link";
-import { CategoryIcon, categoryBarClass } from "../category-icon";
+import { CategoryIcon } from "../category-icon";
+import { CategoryBars, DescriptionList } from "../expense-breakdown";
+import {
+  UNCATEGORIZED,
+  categoryOf,
+  totalByCategory,
+  totalByDescription,
+} from "@/lib/expense-categories";
 import { Avatar, Badge, EmptyState, PageHeader, cardClass, primaryButtonClass } from "../ui";
 
 type ExpenseRow = {
@@ -18,7 +25,7 @@ type ExpenseRow = {
   is_fixed: boolean;
   is_billable: boolean;
   project: { code: string; name: string | null } | null;
-  category: { name: string } | null;
+  category: { id: string; name: string } | null;
   paid_by: { name: string } | null;
 };
 
@@ -32,6 +39,15 @@ const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 function formatDay(date: string) {
   const [, m, d] = date.split("-").map(Number);
   return `${m}月${d}日（${WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]}）`;
+}
+
+/** month は "2026-12"、期間の "2026-02..2027-01"、全期間の "all" のどれか。それ以外は今月にする */
+function parsePeriod(value: string | undefined, thisMonth: string) {
+  if (value === "all") return { month: value, from: null, to: null };
+  const valid = /^\d{4}-(0[1-9]|1[0-2])(\.\.\d{4}-(0[1-9]|1[0-2]))?$/.test(value ?? "");
+  const month = valid ? value! : thisMonth;
+  const [from, to = from] = month.split("..");
+  return { month, from, to };
 }
 
 function sum(rows: ExpenseRow[]) {
@@ -50,24 +66,29 @@ function groupBy(rows: ExpenseRow[], keyOf: (row: ExpenseRow) => string) {
 export default async function ExpensesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string; type?: string }>;
+  searchParams: Promise<{ month?: string; type?: string; category?: string }>;
 }) {
   const params = await searchParams;
-  const { type } = params;
+  const { type, category } = params;
   const thisMonth = todayInJapan().slice(0, 7);
-  // 指定がなければ今月を開く。"all" は全期間
-  const month = params.month || thisMonth;
+  const { month, from, to } = parsePeriod(params.month, thisMonth);
   const isAll = month === "all";
+  const isSingle = from !== null && from === to;
+  const periodLabel = isAll
+    ? "全期間"
+    : isSingle
+      ? formatMonth(month)
+      : `${formatMonth(from)} 〜 ${formatMonth(to)}`;
 
   const supabase = await createClient();
   let query = supabase
     .from("expenses")
     .select(
-      "*, project:projects(code, name), category:expense_categories(name), paid_by:members(name)",
+      "*, project:projects(code, name), category:expense_categories(id, name), paid_by:members(name)",
     )
     .order("incurred_on", { ascending: false });
-  if (!isAll) {
-    query = query.gte("incurred_on", `${month}-01`).lt("incurred_on", nextMonth(month));
+  if (from && to) {
+    query = query.gte("incurred_on", `${from}-01`).lt("incurred_on", nextMonth(to));
   }
   if (type === "fixed") {
     query = query.eq("is_fixed", true);
@@ -75,11 +96,22 @@ export default async function ExpensesPage({
     query = query.eq("is_fixed", false);
   }
 
-  const [{ data }, { data: monthRows }] = await Promise.all([
+  const [{ data }, { data: monthRows }, { data: categoryRows }] = await Promise.all([
     query,
     supabase.from("monthly_summary").select("month").or("cost.gt.0,billable_cost.gt.0"),
+    supabase.from("expense_categories").select("id, name").order("sort_order"),
   ]);
-  const expenses = (data ?? []) as ExpenseRow[];
+  const allCategories = (data ?? []) as ExpenseRow[];
+  // 項目で絞り込んでも、ほかの項目と比べられるように内訳はすべて出す
+  const categories = totalByCategory(allCategories);
+  const expenses = category
+    ? allCategories.filter((e) => categoryOf(e).id === category)
+    : allCategories;
+  const categoryOptions = [...(categoryRows ?? []), UNCATEGORIZED].map((c) => ({
+    value: c.id as string,
+    label: c.name as string,
+  }));
+  const categoryName = categoryOptions.find((c) => c.value === category)?.label;
   const total = sum(expenses);
   const billableTotal = sum(expenses.filter((e) => e.is_billable));
   const fixedTotal = sum(expenses.filter((e) => e.is_fixed));
@@ -87,20 +119,21 @@ export default async function ExpensesPage({
   const months = monthOptions([
     ...(monthRows ?? []).map((m) => m.month as string),
     `${thisMonth}-01`,
-    ...(isAll ? [] : [`${month}-01`]),
+    ...(isSingle ? [`${month}-01`] : []),
   ]);
   const index = months.findIndex((m) => m.value === month);
-  const older = isAll ? undefined : months[index + 1]?.value;
-  const newer = isAll ? undefined : months[index - 1]?.value;
+  const older = !isSingle ? undefined : months[index + 1]?.value;
+  const newer = !isSingle ? undefined : months[index - 1]?.value;
 
-  const categories = [...groupBy(expenses, (e) => e.category?.name ?? "未分類")]
-    .map(([name, rows]) => ({ name, amount: sum(rows) }))
-    .sort((a, b) => b.amount - a.amount);
-  // 1か月なら日ごと、全期間なら月ごとにまとめる
-  const groups = [...groupBy(expenses, (e) => (isAll ? e.incurred_on.slice(0, 7) : e.incurred_on))];
+  // 1か月なら日ごと、それより長ければ月ごとにまとめる
+  const groups = [
+    ...groupBy(expenses, (e) => (isSingle ? e.incurred_on : e.incurred_on.slice(0, 7))),
+  ];
 
-  function urlFor(target: string) {
-    return `/expenses?month=${target}${type ? `&type=${type}` : ""}`;
+  function urlFor(target: string, targetCategory = category) {
+    return `/expenses?month=${target}${type ? `&type=${type}` : ""}${
+      targetCategory ? `&category=${encodeURIComponent(targetCategory)}` : ""
+    }`;
   }
 
   return (
@@ -117,12 +150,15 @@ export default async function ExpensesPage({
 
       <section
         aria-label="経費の合計"
-        className={`${cardClass} mt-5 grid overflow-hidden lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]`}
+        className={`${cardClass} mt-5 grid overflow-hidden lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:grid-rows-[auto_1fr]`}
       >
         <div className="bg-brand-600 p-5 text-white sm:p-6">
           <div className="flex items-center justify-between">
             <MonthArrow href={older && urlFor(older)} label="前の月" icon={ChevronLeft} />
-            <p className="font-bold">{isAll ? "全期間" : formatMonth(month)}</p>
+            <div className="text-center">
+              <p className="font-bold">{periodLabel}</p>
+              {categoryName && <p className="mt-0.5 text-sm text-brand-100">{categoryName}</p>}
+            </div>
             <MonthArrow href={newer && urlFor(newer)} label="次の月" icon={ChevronRight} />
           </div>
           <p className="mt-5 text-center text-4xl font-bold tabular-nums">{formatYen(total)}</p>
@@ -146,42 +182,63 @@ export default async function ExpensesPage({
             </dl>
           )}
         </div>
-        <div className="p-5 sm:p-6">
-          <h2 className="text-base font-bold text-slate-900">カテゴリ別</h2>
+        <div className="p-5 sm:p-6 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="text-base font-bold text-slate-900">項目別</h2>
+            {category && (
+              <Link
+                href={urlFor(month, "")}
+                className="text-sm font-medium text-brand-600 hover:underline"
+              >
+                すべての項目に戻る
+              </Link>
+            )}
+          </div>
           {categories.length === 0 && (
             <p className="mt-4 text-sm text-slate-500">この期間の経費はありません。</p>
           )}
-          <ul className="mt-3 space-y-3">
-            {categories.map((c) => (
-              <li key={c.name} className="flex items-center gap-3">
-                <CategoryIcon name={c.name} small />
-                <span className="w-20 shrink-0 text-sm text-slate-700">{c.name}</span>
-                <span aria-hidden className="h-2.5 min-w-0 flex-1 rounded-full bg-slate-100">
-                  <span
-                    className={`block h-full rounded-full ${categoryBarClass(c.name)}`}
-                    style={{ width: `${total > 0 ? (c.amount / total) * 100 : 0}%` }}
-                  />
-                </span>
-                <span className="w-24 shrink-0 text-right text-sm font-bold tabular-nums text-slate-900">
-                  {formatYen(c.amount)}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <div className="mt-2">
+            <CategoryBars
+              rows={categories}
+              selected={category}
+              hrefFor={(key) => urlFor(month, key === category ? "" : key)}
+            />
+          </div>
         </div>
+        {expenses.length > 0 && (
+          <div className="border-t border-slate-100 p-5 sm:p-6 lg:col-start-1 lg:row-start-2 lg:border-r lg:border-t-0">
+            <h2 className="text-base font-bold text-slate-900">
+              {categoryName ? `${categoryName}の内容別` : "金額の大きい内容"}
+            </h2>
+            <div className="mt-1">
+              <DescriptionList rows={totalByDescription(expenses)} limit={category ? 10 : 5} />
+            </div>
+          </div>
+        )}
       </section>
 
       <div className={`${cardClass} mt-5 p-4 sm:p-5`}>
         <FilterForm
           action="/expenses"
-          clearHref={params.month || type ? "/expenses" : undefined}
+          clearHref={params.month || type || category ? "/expenses" : undefined}
           filters={[
             {
               name: "month",
-              label: "月",
+              label: "期間",
               value: month,
               active: !!params.month && !isAll,
-              options: [{ value: "all", label: "全期間" }, ...months],
+              options: [
+                { value: "all", label: "全期間" },
+                ...(isAll || isSingle ? [] : [{ value: month, label: periodLabel }]),
+                ...months,
+              ],
+            },
+            {
+              name: "category",
+              label: "項目",
+              value: category ?? "",
+              active: !!category,
+              options: [{ value: "", label: "すべて" }, ...categoryOptions],
             },
             {
               name: "type",
@@ -200,7 +257,11 @@ export default async function ExpensesPage({
 
       {expenses.length === 0 && (
         <EmptyState icon={Receipt}>
-          {isAll ? "経費がまだ登録されていません。" : "この月の経費はありません。"}{" "}
+          {category || type
+            ? "条件に合う経費はありません。"
+            : isAll
+              ? "経費がまだ登録されていません。"
+              : "この期間の経費はありません。"}{" "}
           {!isAll && (
             <Link href={urlFor("all")} className="font-medium text-brand-600 hover:underline">
               全期間を見る
@@ -212,7 +273,7 @@ export default async function ExpensesPage({
       {groups.map(([key, rows]) => (
         <section key={key} className="mt-5">
           <h2 className="flex items-baseline justify-between px-1 text-sm font-bold text-slate-700">
-            {isAll ? formatMonth(key) : formatDay(key)}
+            {isSingle ? formatDay(key) : formatMonth(key)}
             <span className="font-medium tabular-nums text-slate-500">{formatYen(sum(rows))}</span>
           </h2>
           <ul className={`${cardClass} mt-2 divide-y divide-slate-100`}>
@@ -234,7 +295,7 @@ export default async function ExpensesPage({
                     {e.is_billable && <Badge tone="green">実費請求</Badge>}
                   </div>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    {isAll && `${formatDay(e.incurred_on)} ・ `}
+                    {!isSingle && `${formatDay(e.incurred_on)} ・ `}
                     {e.category?.name ?? "未分類"} ・ {projectLabel(e)}
                   </p>
                 </div>

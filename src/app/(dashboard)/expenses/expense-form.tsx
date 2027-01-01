@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { Expense, ExpenseCategory, Member, Project } from "@/lib/types";
 import { clientLabel } from "@/lib/types";
+import { CATEGORY_HINTS, selectableCategories } from "@/lib/expense-categories";
 import { isMemberOn } from "@/lib/members";
 import { CalendarDays, ShoppingBag, Users } from "lucide-react";
 import { todayInJapan } from "@/lib/project-views";
@@ -142,12 +143,13 @@ export function ExpenseForm({ projects, categories, members, expense, action }: 
           </label>
         )}
         <ChoiceField
-          label="カテゴリ"
+          label="項目"
           name="category_id"
           options={[
-            ...categories.map((c) => ({
+            ...selectableCategories(categories, expense?.category_id).map((c) => ({
               value: c.id,
               label: c.name,
+              hint: CATEGORY_HINTS[c.name],
               mark: <CategoryIcon name={c.name} small />,
             })),
             { value: "", label: "未分類" },
